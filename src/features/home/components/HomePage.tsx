@@ -5,7 +5,7 @@ import { HomeTopPicks } from "./HomeTopPicks";
 import { HomeDealerProjects } from "./HomeDealerProjects";
 import { HomeProminentProjects } from "./HomeProminentProjects";
 import { HomeHighlightedProjects } from "./HomeHighlightedProjects";
-import { HomeTrustedDevelopers } from "./HomeTrustedDevelopers";
+import { HomeTopDealers } from "./HomeTopDealers";
 import { HomeNewlyAdded } from "./HomeNewlyAdded";
 import { HomeSellCta } from "./HomeSellCta";
 import { HomeShortlistToast } from "./HomeShortlistToast";
@@ -18,7 +18,7 @@ export function HomePage() {
       <HomeDealerProjects />
       <HomeProminentProjects />
       <HomeHighlightedProjects />
-      <HomeTrustedDevelopers />
+      <HomeTopDealers />
       <HomeNewlyAdded />
       <HomeSellCta />
       <HomeShortlistToast />
