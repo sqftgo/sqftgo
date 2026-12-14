@@ -1,4 +1,4 @@
-/** Lucide icon names allowed for marketplace taxonomy (categories, amenities, services). */
+/** Icon names allowed for marketplace taxonomy (categories, amenities, services). */
 export const CATALOG_ICON_NAMES = [
   "Home",
   "Building2",
