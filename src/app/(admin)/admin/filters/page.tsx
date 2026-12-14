@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
-import { GripVertical, SlidersHorizontal } from "lucide-react";
+import { GripVertical, SlidersHorizontal } from "@/lib/icons/lucide";
 import { useApp } from "@/context/AppContext";
 import { listingFilterApi } from "@/services";
 import { useListingFilters } from "@/hooks/useListingFilters";

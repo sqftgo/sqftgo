@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import Link from "next/link";
-import { CheckCircle2, Mail, ArrowLeft } from "lucide-react";
+import { CheckCircle2, Mail, ArrowLeft } from "@/lib/icons/lucide";
 import { authService } from "@/services";
 
 export default function ForgotPasswordPage() {

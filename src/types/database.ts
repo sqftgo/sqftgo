@@ -279,6 +279,11 @@ export type PropertyRow = {
   state: string | null;
   country: string | null;
   locality: string;
+  formatted_address: string | null;
+  place_id: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  pin_adjusted: boolean;
   nearby_hospital: string | null;
   nearby_school: string | null;
   nearby_transportation: string | null;
@@ -322,6 +327,11 @@ export type PropertyInsert = {
   state?: string | null;
   country?: string | null;
   locality: string;
+  formatted_address?: string | null;
+  place_id?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  pin_adjusted?: boolean;
   nearby_hospital?: string | null;
   nearby_school?: string | null;
   nearby_transportation?: string | null;
@@ -1055,6 +1065,68 @@ export type ListingOrderInsert = {
 
 export type ListingOrderUpdate = Partial<ListingOrderInsert>;
 
+export type BuyerContactOrderStatusDb = "created" | "paid" | "failed";
+
+export type BuyerContactWalletRow = {
+  user_id: string;
+  free_limit: number;
+  bonus_credits: number;
+  used_credits: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BuyerContactWalletInsert = {
+  user_id: string;
+  free_limit?: number;
+  bonus_credits?: number;
+  used_credits?: number;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type BuyerContactWalletUpdate = Partial<
+  Omit<BuyerContactWalletInsert, "user_id">
+>;
+
+export type BuyerContactOrderRow = {
+  id: string;
+  user_id: string;
+  credits_granted: number;
+  amount_paise: number;
+  currency: string;
+  status: BuyerContactOrderStatusDb;
+  provider: string;
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+  razorpay_signature: string | null;
+  receipt: string | null;
+  notes: Json;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type BuyerContactOrderInsert = {
+  id?: string;
+  user_id: string;
+  credits_granted: number;
+  amount_paise: number;
+  currency?: string;
+  status?: BuyerContactOrderStatusDb;
+  provider?: string;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
+  razorpay_signature?: string | null;
+  receipt?: string | null;
+  notes?: Json;
+  paid_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type BuyerContactOrderUpdate = Partial<BuyerContactOrderInsert>;
+
 export type SubscriptionPlanDb = "starter" | "professional" | "enterprise";
 export type SubscriptionStatusDb =
   | "inactive"
@@ -1577,6 +1649,34 @@ export type Database = {
           },
         ];
       };
+      buyer_contact_wallets: {
+        Row: BuyerContactWalletRow;
+        Insert: BuyerContactWalletInsert;
+        Update: BuyerContactWalletUpdate;
+        Relationships: [
+          {
+            foreignKeyName: "buyer_contact_wallets_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      buyer_contact_orders: {
+        Row: BuyerContactOrderRow;
+        Insert: BuyerContactOrderInsert;
+        Update: BuyerContactOrderUpdate;
+        Relationships: [
+          {
+            foreignKeyName: "buyer_contact_orders_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1587,6 +1687,22 @@ export type Database = {
       increment_listing_slots: {
         Args: { p_dealer_id: string; p_slots: number };
         Returns: number;
+      };
+      ensure_buyer_contact_wallet: {
+        Args: { p_user_id: string };
+        Returns: BuyerContactWalletRow;
+      };
+      consume_buyer_contact_credit: {
+        Args: { p_user_id: string };
+        Returns: Json;
+      };
+      grant_buyer_contact_credits: {
+        Args: { p_user_id: string; p_credits: number };
+        Returns: Json;
+      };
+      refund_buyer_contact_credit: {
+        Args: { p_user_id: string };
+        Returns: Json;
       };
       issue_auth_mobile_otp: {
         Args: { p_purpose: string; p_country: string; p_national: string };

@@ -1,15 +1,28 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Compass, LayoutGrid, List, ArrowUpDown, HeartHandshake, PartyPopper, CalendarHeart } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowRight01Icon,
+  CalendarHeartIcon,
+  Cancel01Icon,
+  CompassIcon,
+  Copy01Icon,
+  GridViewIcon,
+  ListViewIcon,
+  FavouriteIcon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeIcon } from "@/lib/icons/hugeicon";
+import { CustomSelect } from "@/components/ui";
 import { useApp } from "@/context/AppContext";
 
 import {
   type DestinationSortBy,
-  averageGrowthScore,
   countActiveListingsByCity,
   countListingsInDestinations,
+  destinationServiceHref,
   destinationsForProvidedCities,
   filterDestinations,
   regionForSelectedCity,
@@ -17,6 +30,7 @@ import {
   tagStatsForDestinations,
   tagsForDestinations,
   totalWeddingHotspots,
+  trackDestinationEvent,
 } from "@/features/destinations";
 import DestinationHero from "@/features/destinations/components/DestinationHero";
 import DestinationsFilter from "@/features/destinations/components/DestinationsFilter";
@@ -26,25 +40,52 @@ const DESTINATION_SERVICE_CATEGORIES = [
   {
     name: "Event Managers",
     desc: "Coordinate destination celebrations, logistics, and guest experiences.",
-    href: "/services?category=Event%20Managers",
-    Icon: PartyPopper,
+    icon: CompassIcon,
   },
   {
     name: "Wedding Planners",
     desc: "Plan destination weddings end-to-end — venues, decor, and vendors.",
-    href: "/services?category=Wedding%20Planners",
-    Icon: CalendarHeart,
+    icon: CalendarHeartIcon,
   },
 ] as const;
 
-export default function DestinationsPage() {
-  const { properties, selectedCity, locations } = useApp();
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [limitToSelectedCityRegion, setLimitToSelectedCityRegion] = useState(false);
-  const [onlyWeddingDestinations, setOnlyWeddingDestinations] = useState(false);
+const SORT_OPTIONS: { value: DestinationSortBy; label: string }[] = [
+  { value: "recommended", label: "Recommended" },
+  { value: "properties", label: "Most properties" },
+  { value: "score", label: "Highest growth score" },
+  { value: "wedding", label: "Wedding hotspots" },
+  { value: "name", label: "A–Z" },
+];
 
-  const [viewMode, setViewMode] = useState<"grid" | "compact">("grid");
-  const [sortBy, setSortBy] = useState<DestinationSortBy>("recommended");
+function parseSort(raw: string | null): DestinationSortBy {
+  const allowed = SORT_OPTIONS.map((o) => o.value);
+  return allowed.includes(raw as DestinationSortBy)
+    ? (raw as DestinationSortBy)
+    : "recommended";
+}
+
+function DestinationsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { properties, selectedCity, locations } = useApp();
+  const [copied, setCopied] = useState(false);
+
+  const [activeFilter, setActiveFilter] = useState(
+    () => searchParams.get("region") || "All"
+  );
+  const [limitToSelectedCityRegion, setLimitToSelectedCityRegion] = useState(
+    () => searchParams.get("near") === "1"
+  );
+  const [onlyWeddingDestinations, setOnlyWeddingDestinations] = useState(
+    () => searchParams.get("wedding") === "1"
+  );
+  const [viewMode, setViewMode] = useState<"grid" | "compact">(
+    () => (searchParams.get("view") === "compact" ? "compact" : "grid")
+  );
+  const [sortBy, setSortBy] = useState<DestinationSortBy>(() =>
+    parseSort(searchParams.get("sort"))
+  );
 
   const catalog = useMemo(
     () => destinationsForProvidedCities(locations),
@@ -67,7 +108,6 @@ export default function DestinationsPage() {
     [cityPropertiesMap, catalog]
   );
 
-  const avgGrowthScore = useMemo(() => averageGrowthScore(catalog), [catalog]);
   const weddingHotspots = useMemo(() => totalWeddingHotspots(catalog), [catalog]);
   const destinationListingCount = useMemo(
     () => countListingsInDestinations(properties, catalog),
@@ -83,7 +123,13 @@ export default function DestinationsPage() {
         limitToSelectedCityRegion,
         onlyWeddingDestinations,
       }),
-    [catalog, activeFilter, selectedCityRegion, limitToSelectedCityRegion, onlyWeddingDestinations]
+    [
+      catalog,
+      activeFilter,
+      selectedCityRegion,
+      limitToSelectedCityRegion,
+      onlyWeddingDestinations,
+    ]
   );
 
   const sortedDestinations = useMemo(
@@ -91,202 +137,474 @@ export default function DestinationsPage() {
     [filteredDestinations, sortBy, cityPropertiesMap]
   );
 
-  return (
-    <div className="flex flex-col w-full min-h-screen relative bg-cream/30">
+  const syncQuery = useCallback(
+    (next: {
+      region?: string;
+      wedding?: boolean;
+      near?: boolean;
+      sort?: DestinationSortBy;
+      view?: "grid" | "compact";
+    }) => {
+      const params = new URLSearchParams(searchParams.toString());
+      const region = next.region ?? activeFilter;
+      const wedding = next.wedding ?? onlyWeddingDestinations;
+      const near = next.near ?? limitToSelectedCityRegion;
+      const sort = next.sort ?? sortBy;
+      const view = next.view ?? viewMode;
 
+      if (region && region !== "All") params.set("region", region);
+      else params.delete("region");
+
+      if (wedding) params.set("wedding", "1");
+      else params.delete("wedding");
+
+      if (near) params.set("near", "1");
+      else params.delete("near");
+
+      if (sort !== "recommended") params.set("sort", sort);
+      else params.delete("sort");
+
+      if (view === "compact") params.set("view", "compact");
+      else params.delete("view");
+
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [
+      searchParams,
+      activeFilter,
+      onlyWeddingDestinations,
+      limitToSelectedCityRegion,
+      sortBy,
+      viewMode,
+      router,
+      pathname,
+    ]
+  );
+
+  useEffect(() => {
+    if (activeFilter !== "All" && tags.length > 1 && !tags.includes(activeFilter)) {
+      setActiveFilter("All");
+    }
+  }, [tags, activeFilter]);
+
+  const handleRegionChange = (val: string) => {
+    setActiveFilter(val);
+    trackDestinationEvent("destinations_region_select", { region: val });
+    if (val !== "All") {
+      setLimitToSelectedCityRegion(false);
+      syncQuery({ region: val, near: false });
+    } else {
+      syncQuery({ region: val });
+    }
+  };
+
+  const clearAllFilters = () => {
+    setActiveFilter("All");
+    setLimitToSelectedCityRegion(false);
+    setOnlyWeddingDestinations(false);
+    setSortBy("recommended");
+    setViewMode("grid");
+    syncQuery({
+      region: "All",
+      near: false,
+      wedding: false,
+      sort: "recommended",
+      view: "grid",
+    });
+    trackDestinationEvent("destinations_clear_filters");
+  };
+
+  const copyDiscoveryUrl = async () => {
+    try {
+      const url =
+        typeof window !== "undefined"
+          ? window.location.href
+          : `${pathname}${searchParams.toString() ? `?${searchParams}` : ""}`;
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      trackDestinationEvent("destinations_copy_url", {
+        region: activeFilter,
+        wedding: onlyWeddingDestinations,
+        near: limitToSelectedCityRegion,
+        sort: sortBy,
+        view: viewMode,
+      });
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const activeChips = useMemo(() => {
+    const chips: { key: string; label: string; onClear: () => void }[] = [];
+    if (activeFilter !== "All") {
+      chips.push({
+        key: "region",
+        label: `Region · ${activeFilter}`,
+        onClear: () => handleRegionChange("All"),
+      });
+    }
+    if (limitToSelectedCityRegion && selectedCityRegion !== "All") {
+      chips.push({
+        key: "near",
+        label: `Near · ${selectedCityRegion}`,
+        onClear: () => {
+          setLimitToSelectedCityRegion(false);
+          syncQuery({ near: false });
+          trackDestinationEvent("destinations_refine_near", { enabled: false });
+        },
+      });
+    }
+    if (onlyWeddingDestinations) {
+      chips.push({
+        key: "wedding",
+        label: "Wedding hotspots",
+        onClear: () => {
+          setOnlyWeddingDestinations(false);
+          syncQuery({ wedding: false });
+          trackDestinationEvent("destinations_refine_wedding", { enabled: false });
+        },
+      });
+    }
+    if (sortBy !== "recommended") {
+      const sortLabel =
+        SORT_OPTIONS.find((o) => o.value === sortBy)?.label || sortBy;
+      chips.push({
+        key: "sort",
+        label: `Sort · ${sortLabel}`,
+        onClear: () => {
+          setSortBy("recommended");
+          syncQuery({ sort: "recommended" });
+          trackDestinationEvent("destinations_sort", { sort: "recommended" });
+        },
+      });
+    }
+    return chips;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers close over latest sync state
+  }, [
+    activeFilter,
+    limitToSelectedCityRegion,
+    selectedCityRegion,
+    onlyWeddingDestinations,
+    sortBy,
+  ]);
+
+  const hasActiveFilters = activeChips.length > 0;
+
+  return (
+    <div className="flex flex-col w-full min-h-[100dvh] relative bg-cream">
       <DestinationHero
         totalDestinations={catalog.length}
         totalProperties={destinationListingCount}
-        avgGrowthScore={avgGrowthScore}
         totalWeddingHotspots={weddingHotspots}
       />
 
-      <section className="relative px-4 md:px-8 max-w-7xl mx-auto w-full z-20 -mt-6 mb-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {DESTINATION_SERVICE_CATEGORIES.map(({ name, desc, href, Icon }) => (
-            <Link
-              key={name}
-              href={href}
-              className="group flex items-start gap-4 rounded-2xl border border-sand bg-white p-5 shadow-sm hover:border-indigo/25 hover:shadow-md transition-all"
-            >
-              <div className="w-11 h-11 rounded-xl bg-indigo/5 border border-indigo/10 flex items-center justify-center text-indigo group-hover:bg-indigo group-hover:text-white transition-colors shrink-0">
-                <Icon className="w-5 h-5" />
-              </div>
-              <div className="flex flex-col gap-1 min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-widest text-terracotta">
-                  Category
-                </span>
-                <h2 className="font-serif font-black text-lg text-indigo group-hover:text-terracotta transition-colors">
-                  {name}
-                </h2>
-                <p className="text-xs text-charcoal/60 font-semibold leading-relaxed">
-                  {desc}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="relative py-12 px-4 md:px-8 max-w-7xl mx-auto w-full z-20 text-left bg-white rounded-2xl shadow-xl border border-indigo/5 p-6 md:p-10 mb-16">
-
+      <section
+        id="destination-catalog"
+        className="relative scroll-mt-24 py-10 px-4 md:px-8 max-w-7xl mx-auto w-full z-20"
+      >
         <DestinationsFilter
           tags={tags}
           activeFilter={activeFilter}
-          setActiveFilter={(val) => {
-            setActiveFilter(val);
-            if (val !== "All") {
-              setLimitToSelectedCityRegion(false);
-            }
-          }}
+          setActiveFilter={handleRegionChange}
           tagStats={tagStats}
         />
 
-        {limitToSelectedCityRegion && selectedCityRegion !== "All" && (
-          <div className="mb-8 p-4 rounded-sm bg-indigo/5 border border-indigo/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs md:text-sm font-semibold text-indigo animate-fade-in">
-            <div className="flex items-center gap-2">
-              <Compass className="w-5 h-5 text-terracotta animate-spin" style={{ animationDuration: '4s' }} />
-              <span>
-                Showing cities in <strong className="text-terracotta">{selectedCityRegion}</strong> (relevant to your selected city <strong className="text-terracotta">{selectedCity}</strong>)
+        <div className="mb-8 flex flex-col gap-4">
+          {selectedCityRegion !== "All" ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl bg-white px-4 py-3 shadow-[var(--shadow-card)]">
+              <div className="flex items-start gap-2 text-sm text-charcoal/75">
+                <HugeIcon icon={CompassIcon} size={16} className="text-terracotta mt-0.5" />
+                <p className="font-medium leading-relaxed">
+                  Near{" "}
+                  <span className="font-bold text-charcoal">{selectedCity}</span>
+                  {" "}limits results to{" "}
+                  <span className="font-bold text-charcoal">{selectedCityRegion}</span>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !limitToSelectedCityRegion;
+                  setLimitToSelectedCityRegion(next);
+                  if (next) setActiveFilter("All");
+                  syncQuery({ near: next, region: next ? "All" : activeFilter });
+                  trackDestinationEvent("destinations_refine_near", {
+                    enabled: next,
+                    region: selectedCityRegion,
+                  });
+                }}
+                className="shrink-0 px-4 py-2 rounded-xl bg-indigo text-white text-xs font-bold hover:bg-indigo-hover active:scale-[0.98] transition-colors cursor-pointer"
+                suppressHydrationWarning
+              >
+                {limitToSelectedCityRegion
+                  ? "Show all regions"
+                  : `Near ${selectedCityRegion} only`}
+              </button>
+            </div>
+          ) : null}
+
+          {hasActiveFilters ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.onClear}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-sand text-[11px] font-bold text-charcoal hover:border-indigo/30 transition-colors cursor-pointer"
+                >
+                  {chip.label}
+                  <HugeIcon icon={Cancel01Icon} size={12} className="opacity-60" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="text-[11px] font-bold text-terracotta hover:text-terracotta-hover cursor-pointer"
+              >
+                Clear all
+              </button>
+              <button
+                type="button"
+                onClick={() => void copyDiscoveryUrl()}
+                className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-sand text-[11px] font-bold text-indigo hover:border-indigo/30 cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <HugeIcon icon={Tick02Icon} size={14} className="text-emerald-600" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <HugeIcon icon={Copy01Icon} size={14} />
+                    Copy link
+                  </>
+                )}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-y border-sand py-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="tabular-nums text-xs font-bold bg-indigo text-white px-3 py-1.5 rounded-lg">
+                {sortedDestinations.length}
+              </span>
+              <span className="text-sm font-medium text-charcoal/60">
+                {sortedDestinations.length === 1 ? "city" : "cities"} in view
               </span>
             </div>
-            <button
-              onClick={() => setLimitToSelectedCityRegion(false)}
-              className="px-4 py-1.5 rounded-xl bg-white border border-sand hover:bg-sand/30 text-xs font-bold text-charcoal transition-all shadow-sm cursor-pointer shrink-0"
-              suppressHydrationWarning
-            >
-              Show all regions
-            </button>
-          </div>
-        )}
 
-        {!limitToSelectedCityRegion && selectedCityRegion !== "All" && (
-          <div className="mb-8 p-4 rounded-sm bg-sand/30 border border-sand flex flex-col sm:flex-row items-center justify-between gap-3 text-xs md:text-sm font-semibold text-indigo animate-fade-in">
-            <span>
-              Showing every active destination city. Your navbar city is <strong className="text-terracotta">{selectedCity}</strong> ({selectedCityRegion}).
-            </span>
-            <button
-              onClick={() => setLimitToSelectedCityRegion(true)}
-              className="px-4 py-1.5 rounded-xl bg-white border border-sand hover:bg-sand/30 text-xs font-bold text-charcoal transition-all shadow-sm cursor-pointer shrink-0"
-              suppressHydrationWarning
-            >
-              Show {selectedCityRegion} only
-            </button>
-          </div>
-        )}
+            <div className="flex items-center gap-2 w-full lg:w-auto justify-between lg:justify-end flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !onlyWeddingDestinations;
+                  setOnlyWeddingDestinations(next);
+                  syncQuery({ wedding: next });
+                  trackDestinationEvent("destinations_refine_wedding", {
+                    enabled: next,
+                  });
+                }}
+                suppressHydrationWarning
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer active:scale-[0.98] ${
+                  onlyWeddingDestinations
+                    ? "bg-terracotta text-white"
+                    : "bg-white border border-sand text-charcoal/70 hover:border-indigo/30"
+                }`}
+                title="Show only destinations with curated wedding inventory"
+              >
+                <HugeIcon icon={FavouriteIcon} size={14} />
+                Wedding hotspots
+              </button>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4 px-2 border-b border-sand/60 mb-8">
-          <div className="flex items-center gap-2 text-xs md:text-sm font-bold text-indigo">
-            <span className="bg-indigo/10 text-indigo px-3 py-1 rounded-md text-xs font-black">
-              {sortedDestinations.length} {sortedDestinations.length === 1 ? "Destination" : "Destinations"}
-            </span>
-            <span className="text-charcoal/60 font-normal">
-              available in this view
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end flex-wrap">
-
-            <button
-              onClick={() => setOnlyWeddingDestinations((v) => !v)}
-              suppressHydrationWarning
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black border transition-all cursor-pointer ${
-                onlyWeddingDestinations
-                  ? "bg-amber-500 border-amber-600 text-white shadow-md shadow-amber-500/30"
-                  : "bg-white border-sand text-charcoal/70 hover:border-amber-400 hover:text-amber-700"
-              }`}
-              title="Show only wedding hotspot destinations"
-            >
-              <HeartHandshake className="w-3.5 h-3.5" />
-              <span>Wedding Only</span>
-              {onlyWeddingDestinations && (
-                <span className="w-1.5 h-1.5 rounded-full bg-white inline-block ml-0.5" />
-              )}
-            </button>
-
-            <div className="flex items-center gap-2 bg-sand/30 border border-sand px-3 py-1.5 rounded-xl text-xs font-bold text-indigo">
-              <ArrowUpDown className="w-3.5 h-3.5 text-indigo/60" />
-              <span className="text-charcoal/60 font-semibold hidden md:inline">Sort:</span>
-              <select
+              <CustomSelect
+                options={SORT_OPTIONS}
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as DestinationSortBy)}
-                className="bg-transparent text-xs font-black text-indigo focus:outline-none cursor-pointer"
-              >
-                <option value="recommended">Recommended</option>
-                <option value="properties">Most Properties</option>
-                <option value="score">Highest Growth Score</option>
-                <option value="wedding">Wedding Hotspots</option>
-                <option value="name">Alphabetical (A-Z)</option>
-              </select>
-            </div>
+                onChange={(val) => {
+                  const next = val as DestinationSortBy;
+                  setSortBy(next);
+                  syncQuery({ sort: next });
+                  trackDestinationEvent("destinations_sort", { sort: next });
+                }}
+                className="w-48"
+                buttonClassName="bg-white border border-sand text-charcoal text-xs font-bold rounded-xl px-3 py-2.5 hover:border-terracotta transition-colors text-left w-full cursor-pointer"
+                align="right"
+                accent="indigo"
+              />
 
-            <div className="flex items-center bg-sand/40 border border-sand p-1 rounded-xl gap-1">
-              <button
-                onClick={() => setViewMode("grid")}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === "grid"
-                  ? "bg-white text-indigo shadow-xs font-bold"
-                  : "text-charcoal/50 hover:text-indigo"
+              <div className="flex items-center bg-white border border-sand p-1 rounded-xl gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode("grid");
+                    syncQuery({ view: "grid" });
+                    trackDestinationEvent("destinations_view_mode", { view: "grid" });
+                  }}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer active:scale-[0.98] ${
+                    viewMode === "grid"
+                      ? "bg-indigo text-white"
+                      : "text-charcoal/45 hover:text-indigo"
                   }`}
-                title="Grid View"
-                aria-label="Grid View Mode"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setViewMode("compact")}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === "compact"
-                  ? "bg-white text-indigo shadow-xs font-bold"
-                  : "text-charcoal/50 hover:text-indigo"
+                  title="Grid view"
+                  aria-label="Grid view"
+                >
+                  <HugeIcon icon={GridViewIcon} size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode("compact");
+                    syncQuery({ view: "compact" });
+                    trackDestinationEvent("destinations_view_mode", {
+                      view: "compact",
+                    });
+                  }}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer active:scale-[0.98] ${
+                    viewMode === "compact"
+                      ? "bg-indigo text-white"
+                      : "text-charcoal/45 hover:text-indigo"
                   }`}
-                title="Compact List View"
-                aria-label="Compact List View Mode"
-              >
-                <List className="w-4 h-4" />
-              </button>
+                  title="Compact list view"
+                  aria-label="Compact list view"
+                >
+                  <HugeIcon icon={ListViewIcon} size={16} />
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        <div
-          className={
-            viewMode === "grid"
-              ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 justify-center"
-              : "flex flex-col gap-6"
-          }
-        >
-          {sortedDestinations.length > 0 ? (
-            sortedDestinations.map((dest) => (
-              <DestinationCard
-                key={dest.name}
-                dest={dest}
-                propertyCount={cityPropertiesMap[dest.name.toLowerCase()] || 0}
-                viewMode={viewMode}
-              />
-            ))
-          ) : (
-            <div className="col-span-full py-16 text-center bg-white border border-sand rounded-3xl p-8">
-              <Compass className="w-12 h-12 text-charcoal/30 mx-auto mb-4 animate-bounce" />
-              <h3 className="font-serif font-black text-xl text-indigo mb-1">No matching destinations</h3>
-              <p className="text-xs font-semibold text-charcoal/50">
-                {onlyWeddingDestinations
-                  ? "No wedding hotspot destinations match your current filters."
-                  : "Try adjusting filters or searching for another keyword."}
-              </p>
-              {onlyWeddingDestinations && (
-                <button
-                  onClick={() => setOnlyWeddingDestinations(false)}
-                  className="mt-4 px-4 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 text-xs font-black hover:bg-amber-200 transition-colors cursor-pointer"
-                >
-                  Remove Wedding Filter
-                </button>
-              )}
+        {sortedDestinations.length > 0 ? (
+          viewMode === "grid" ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
+              {sortedDestinations.map((dest) => (
+                <DestinationCard
+                  key={dest.name}
+                  dest={dest}
+                  propertyCount={cityPropertiesMap[dest.name.toLowerCase()] || 0}
+                  viewMode="grid"
+                />
+              ))}
             </div>
-          )}
-        </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {sortedDestinations.map((dest) => (
+                <DestinationCard
+                  key={dest.name}
+                  dest={dest}
+                  propertyCount={cityPropertiesMap[dest.name.toLowerCase()] || 0}
+                  viewMode="compact"
+                />
+              ))}
+            </div>
+          )
+        ) : (
+          <div className="rounded-3xl bg-white px-6 py-16 text-center shadow-[var(--shadow-card)]">
+            <HugeIcon icon={CompassIcon} size={36} className="text-charcoal/25 mx-auto mb-4" />
+            <h3 className="font-serif font-black text-xl text-charcoal mb-2">
+              No matching destinations
+            </h3>
+            <p className="text-sm font-medium text-charcoal/55 max-w-md mx-auto">
+              {onlyWeddingDestinations
+                ? "No wedding hotspot destinations match your current filters."
+                : "Try another region, or clear the near-city limit."}
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {onlyWeddingDestinations ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyWeddingDestinations(false);
+                    syncQuery({ wedding: false });
+                  }}
+                  className="px-4 py-2 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta-hover cursor-pointer"
+                >
+                  Clear wedding filter
+                </button>
+              ) : null}
+              {activeFilter !== "All" ? (
+                <button
+                  type="button"
+                  onClick={() => handleRegionChange("All")}
+                  className="px-4 py-2 rounded-xl bg-indigo text-white text-xs font-bold hover:bg-indigo-hover cursor-pointer"
+                >
+                  Show all regions
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="px-4 py-2 rounded-xl border border-sand bg-white text-charcoal text-xs font-bold cursor-pointer"
+              >
+                Reset filters
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
+      <section className="relative px-4 md:px-8 pb-20 max-w-7xl mx-auto w-full">
+        <div className="rounded-3xl bg-gradient-to-r from-indigo to-[#0f1c33] text-white p-8 md:p-10 shadow-[var(--shadow-card-hover)]">
+          <h2 className="font-serif font-black text-2xl md:text-3xl tracking-tight">
+            Destination service partners
+          </h2>
+          <p className="mt-2 text-sm text-white/70 font-medium max-w-xl">
+            After you pick a city, bring in planners who already work those venues and estates.
+          </p>
 
-
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {DESTINATION_SERVICE_CATEGORIES.map(({ name, desc, icon }) => {
+              const href = destinationServiceHref({
+                category: name,
+                city: selectedCityRegion !== "All" ? selectedCity : undefined,
+                fromPath: "/destinations",
+              });
+              return (
+                <Link
+                  key={name}
+                  href={href}
+                  onClick={() =>
+                    trackDestinationEvent("destinations_service_handoff", {
+                      category: name,
+                      source: "index",
+                    })
+                  }
+                  className="group flex items-start gap-4 rounded-2xl bg-white/10 border border-white/10 p-5 hover:bg-white/15 transition-colors"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <HugeIcon icon={icon} size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-serif font-black text-lg text-white">{name}</h3>
+                    <p className="mt-1 text-sm text-white/65 font-medium leading-relaxed">
+                      {desc}
+                    </p>
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-bold text-white/90">
+                      Browse directory
+                      <HugeIcon icon={ArrowRight01Icon} size={14} />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
     </div>
+  );
+}
+
+export default function DestinationsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full min-h-[100dvh] flex items-center justify-center bg-cream py-32">
+          <div className="text-indigo font-bold text-sm">Loading destinations…</div>
+        </div>
+      }
+    >
+      <DestinationsContent />
+    </Suspense>
   );
 }

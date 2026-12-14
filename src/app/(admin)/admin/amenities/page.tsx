@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import { useApp } from "@/context/AppContext";
-import { Star } from "lucide-react";
+import { Star } from "@/lib/icons/lucide";
 import { TextInput, TextArea } from "@/components/ui";
 import { CatalogIconPicker, TaxonomyManager } from "@/features/admin";
 import {
@@ -182,8 +182,9 @@ export default function AdminAmenitiesPage() {
 
   return (
     <TaxonomyManager
+      eyebrow="Catalog"
       title="Amenities"
-      description="Manage amenities dealers can attach to property listings"
+      description="Features dealers attach to property listings and buyers filter by."
       icon={Star}
       itemLabel="Amenity"
       items={filtered}

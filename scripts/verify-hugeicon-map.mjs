@@ -1,0 +1,181 @@
+import fs from "fs";
+import path from "path";
+
+const typesDir = "node_modules/@hugeicons/core-free-icons/dist/types";
+const available = new Set(
+  fs.readdirSync(typesDir).map((f) => f.replace(/\.d\.ts$/, ""))
+);
+
+/** Lucide export name → Hugeicons *Icon export name */
+const MAP = {
+  AlertCircle: "AlertCircleIcon",
+  AlertTriangle: "Alert02Icon",
+  Archive: "ArchiveIcon",
+  ArrowDown: "ArrowDown01Icon",
+  ArrowLeft: "ArrowLeft01Icon",
+  ArrowRight: "ArrowRight01Icon",
+  ArrowUp: "ArrowUp01Icon",
+  ArrowUpRight: "ArrowUpRight01Icon",
+  Award: "Award01Icon",
+  BadgeCheck: "CheckmarkBadge01Icon",
+  Ban: "UnavailableIcon",
+  BarChart3: "ChartBarLineIcon",
+  Bath: "Bathtub01Icon",
+  Bed: "BedIcon",
+  BedDouble: "BedDoubleIcon",
+  Bell: "Notification01Icon",
+  BookOpen: "BookOpen01Icon",
+  Briefcase: "Briefcase01Icon",
+  Building: "Building01Icon",
+  Building2: "Building02Icon",
+  Bus: "Bus01Icon",
+  Calendar: "Calendar01Icon",
+  CalendarCheck: "CalendarCheckIn01Icon",
+  CalendarDays: "Calendar03Icon",
+  Camera: "Camera01Icon",
+  Car: "Car01Icon",
+  Check: "Tick02Icon",
+  CheckCircle: "CheckmarkCircle01Icon",
+  CheckCircle2: "CheckmarkCircle02Icon",
+  CheckSquare: "CheckmarkSquare01Icon",
+  ChevronDown: "ArrowDown01Icon",
+  ChevronLeft: "ArrowLeft01Icon",
+  ChevronRight: "ArrowRight01Icon",
+  ChevronUp: "ArrowUp01Icon",
+  Clock: "Clock01Icon",
+  Compass: "Compass01Icon",
+  Cookie: "CookiesIcon",
+  Copy: "Copy01Icon",
+  CreditCard: "CreditCardIcon",
+  Crown: "CrownIcon",
+  Database: "DatabaseIcon",
+  DollarSign: "Dollar01Icon",
+  Droplets: "DropletsIcon",
+  Dumbbell: "Dumbbell01Icon",
+  Edit2: "PencilEdit02Icon",
+  Edit3: "PencilEdit01Icon",
+  Expand: "ExpandIcon",
+  ExternalLink: "LinkSquare02Icon",
+  Eye: "ViewIcon",
+  EyeOff: "ViewOffIcon",
+  Fence: "FenceIcon",
+  FileCheck: "FileValidationIcon",
+  FileCheck2: "FileVerifiedIcon",
+  FileSpreadsheet: "FileSpreadsheetIcon",
+  FileText: "File01Icon",
+  Filter: "FilterIcon",
+  Flame: "FireIcon",
+  Flower2: "FlowerIcon",
+  FolderKanban: "FolderKanbanIcon",
+  Gavel: "LegalHammerIcon",
+  Globe: "Globe02Icon",
+  Grid: "GridIcon",
+  Grid2X2: "GridViewIcon",
+  GripVertical: "DragDropVerticalIcon",
+  Hammer: "HammerIcon",
+  Heart: "FavouriteIcon",
+  HeartHandshake: "Agreement02Icon",
+  HelpCircle: "HelpCircleIcon",
+  Home: "Home01Icon",
+  Hospital: "Hospital01Icon",
+  Image: "Image01Icon",
+  ImageIcon: "Image01Icon",
+  ImagePlus: "ImageAdd01Icon",
+  Images: "Image02Icon",
+  IndianRupee: "IndianRupeeIcon",
+  Info: "InformationCircleIcon",
+  KeyRound: "Key01Icon",
+  Landmark: "LandmarkIcon",
+  Layers: "Layers01Icon",
+  LayoutDashboard: "DashboardSquare01Icon",
+  LayoutGrid: "LayoutGridIcon",
+  LayoutPanelLeft: "LayoutLeftIcon",
+  Leaf: "Leaf01Icon",
+  LifeBuoy: "HelpCircleIcon",
+  List: "LeftToRightListBulletIcon",
+  ListChecks: "CheckListIcon",
+  Loader2: "Loading03Icon",
+  Lock: "SquareLock01Icon",
+  LogIn: "Login01Icon",
+  LogOut: "Logout01Icon",
+  Mail: "Mail01Icon",
+  MapPin: "Location01Icon",
+  Maximize2: "Maximize01Icon",
+  Menu: "Menu01Icon",
+  MessageCircle: "Comment01Icon",
+  MessageSquare: "Message01Icon",
+  MoreVertical: "MoreVerticalIcon",
+  PackagePlus: "PackageAddIcon",
+  Paintbrush: "PaintBrush01Icon",
+  ParkingSquare: "SquareParkingIcon",
+  Pencil: "PencilIcon",
+  Phone: "CallIcon",
+  Play: "PlayIcon",
+  Plus: "Add01Icon",
+  PlusCircle: "AddCircleIcon",
+  Printer: "PrinterIcon",
+  RefreshCw: "RefreshIcon",
+  RotateCcw: "RotateAntiClockwiseIcon",
+  Save: "FloppyDiskIcon",
+  Scale: "JusticeScale01Icon",
+  School: "SchoolIcon",
+  Search: "Search01Icon",
+  Send: "SentIcon",
+  Settings: "Settings01Icon",
+  Share2: "Share08Icon",
+  Shield: "Shield01Icon",
+  ShieldAlert: "ShieldAlertIcon",
+  ShieldCheck: "ShieldEnergyIcon",
+  ShieldOff: "ShieldDisabledIcon",
+ Sliders: "SlidersHorizontalIcon",
+  SlidersHorizontal: "SlidersHorizontalIcon",
+  Smartphone: "SmartPhone01Icon",
+  Sparkles: "SparklesIcon",
+  Square: "SquareIcon",
+  Star: "StarIcon",
+  Store: "Store01Icon",
+  Tag: "Tag01Icon",
+  Trash: "Delete01Icon",
+  Trash2: "Delete02Icon",
+  Trees: "Tree01Icon",
+  TrendingUp: "TradeUpIcon",
+  Truck: "DeliveryTruck01Icon",
+  Upload: "Upload01Icon",
+  User: "UserIcon",
+  UserCheck: "UserCheck01Icon",
+  UserX: "UserRemove01Icon",
+  Users: "UserMultiple02Icon",
+  Utensils: "Restaurant01Icon",
+  Wallet: "Wallet01Icon",
+  Waves: "WavesIcon",
+  Wifi: "Wifi01Icon",
+  Wrench: "Wrench01Icon",
+  X: "Cancel01Icon",
+  XCircle: "CancelCircleIcon",
+  Zap: "ZapIcon",
+  ZoomIn: "ZoomInAreaIcon",
+};
+
+const missing = [];
+const ok = [];
+for (const [lucide, huge] of Object.entries(MAP)) {
+  if (!available.has(huge)) missing.push(`${lucide} → ${huge}`);
+  else ok.push(lucide);
+}
+
+console.log("OK:", ok.length);
+console.log("MISSING:", missing.length);
+for (const m of missing) console.log(" ", m);
+
+// Suggest alternatives for missing
+for (const m of missing) {
+  const target = m.split(" → ")[1].replace(/Icon$/, "");
+  const suggestions = [...available]
+    .filter((n) => {
+      const base = n.replace(/Icon$/, "").toLowerCase();
+      const t = target.toLowerCase();
+      return base.includes(t.slice(0, 5)) || t.includes(base.slice(0, 5));
+    })
+    .slice(0, 12);
+  console.log("  suggest for", m.split(" → ")[1], ":", suggestions.join(", ") || "(none)");
+}

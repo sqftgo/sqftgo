@@ -3,11 +3,17 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import { useApp } from "@/context/AppContext";
-import { ImagePlus, MapPin } from "lucide-react";
-import { TextInput } from "@/components/ui";
+import { ImagePlus, MapPin } from "@/lib/icons/lucide";
+import { CustomSelect, TextInput } from "@/components/ui";
 import { TaxonomyManager } from "@/features/admin";
 import { cityCoverImage } from "@/constants/city-images";
+import { INDIAN_STATE_OPTIONS } from "@/constants/indian-states";
 import type { Location } from "@/types";
+
+const EMPTY_FORM = {
+  city: "",
+  state: "",
+};
 
 export default function AdminLocationsPage() {
   const {
@@ -19,13 +25,7 @@ export default function AdminLocationsPage() {
     addLog,
     userEmail,
   } = useApp();
-  const [form, setForm] = useState({
-    city: "",
-    state: "",
-    country: "India",
-    latitude: "",
-    longitude: "",
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [search, setSearch] = useState("");
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,14 +33,18 @@ export default function AdminLocationsPage() {
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
   const [editing, setEditing] = useState<Location | null>(null);
-  const [editForm, setEditForm] = useState({
-    city: "",
-    state: "",
-    country: "India",
-    latitude: "",
-    longitude: "",
-  });
+  const [editForm, setEditForm] = useState(EMPTY_FORM);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const stateOptions = useMemo(() => {
+    const known = new Set<string>(INDIAN_STATE_OPTIONS.map((o) => o.value));
+    const extras = locations
+      .map((l) => l.state.trim())
+      .filter((s) => s && !known.has(s))
+      .filter((s, i, arr) => arr.indexOf(s) === i)
+      .map((s) => ({ label: s, value: s }));
+    return [...INDIAN_STATE_OPTIONS, ...extras];
+  }, [locations]);
 
   const handleUpload = useCallback(
     async (id: string, city: string, file: File) => {
@@ -72,7 +76,7 @@ export default function AdminLocationsPage() {
         return {
           id: loc.id,
           title: loc.city,
-          subtitle: `${loc.state}, ${loc.country} · ${loc.propertyCount} properties · /${loc.slug}`,
+          subtitle: `${loc.state}, India · ${loc.propertyCount} properties · /${loc.slug}`,
           leading: (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={cover} alt="" className="w-full h-full object-cover rounded-xl" />
@@ -96,11 +100,11 @@ export default function AdminLocationsPage() {
                 type="button"
                 disabled={uploadingId === loc.id || busy}
                 onClick={() => fileInputs.current[loc.id]?.click()}
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide bg-indigo/5 text-indigo hover:bg-indigo/10 disabled:opacity-50 cursor-pointer"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-terracotta/20 bg-terracotta/5 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wide text-terracotta transition-colors hover:bg-terracotta hover:text-white disabled:opacity-50"
                 aria-label={`Upload cover for ${loc.city}`}
               >
-                <ImagePlus className="w-3.5 h-3.5" />
-                {uploadingId === loc.id ? "…" : "Image"}
+                <ImagePlus className="h-3.5 w-3.5" />
+                {uploadingId === loc.id ? "…" : "Cover"}
               </button>
             </div>
           ),
@@ -115,13 +119,6 @@ export default function AdminLocationsPage() {
     );
   }, [locations, search, uploadingId, busy, handleUpload]);
 
-  const parseCoord = (raw: string): number | null => {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? n : null;
-  };
-
   const handleAdd = async () => {
     if (!form.city.trim() || !form.state.trim() || busy) return;
     setBusy(true);
@@ -130,9 +127,7 @@ export default function AdminLocationsPage() {
       await createLocation({
         city: form.city.trim(),
         state: form.state.trim(),
-        country: form.country.trim() || "India",
-        latitude: parseCoord(form.latitude),
-        longitude: parseCoord(form.longitude),
+        country: "India",
       });
       addLog({
         action: "Location Added",
@@ -140,7 +135,7 @@ export default function AdminLocationsPage() {
         role: "Admin",
         target: `${form.city}, ${form.state}`,
       });
-      setForm({ city: "", state: "", country: "India", latitude: "", longitude: "" });
+      setForm(EMPTY_FORM);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
@@ -165,9 +160,6 @@ export default function AdminLocationsPage() {
     setEditForm({
       city: loc.city,
       state: loc.state,
-      country: loc.country,
-      latitude: loc.latitude != null ? String(loc.latitude) : "",
-      longitude: loc.longitude != null ? String(loc.longitude) : "",
     });
   };
 
@@ -179,9 +171,7 @@ export default function AdminLocationsPage() {
       await updateLocation(editing.id, {
         city: editForm.city.trim(),
         state: editForm.state.trim(),
-        country: editForm.country.trim() || "India",
-        latitude: parseCoord(editForm.latitude),
-        longitude: parseCoord(editForm.longitude),
+        country: "India",
       });
       addLog({
         action: "Location Updated",
@@ -230,14 +220,16 @@ export default function AdminLocationsPage() {
 
   return (
     <TaxonomyManager
+      eyebrow="Catalog"
       title="Locations"
-      description="Add cities, enable or disable them, and set the cover image used across the site"
+      description="Cities and covers used across destinations, filters, and listing forms."
       icon={MapPin}
+      defaultLayout="grid"
       itemLabel="Location"
       items={filtered}
       search={search}
       onSearchChange={setSearch}
-      searchPlaceholder="Search city, state, or country…"
+      searchPlaceholder="Search city or state…"
       busy={busy}
       saved={saved}
       error={error}
@@ -265,37 +257,18 @@ export default function AdminLocationsPage() {
             placeholder="City name"
             aria-label="City"
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <TextInput
-              value={form.state}
-              onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))}
-              placeholder="State"
-              aria-label="State"
-            />
-            <TextInput
-              value={form.country}
-              onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
-              placeholder="Country"
-              aria-label="Country"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <TextInput
-              value={form.latitude}
-              onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))}
-              placeholder="Latitude (optional)"
-              aria-label="Latitude"
-            />
-            <TextInput
-              value={form.longitude}
-              onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))}
-              placeholder="Longitude (optional)"
-              aria-label="Longitude"
-            />
-          </div>
-          <p className="text-[11px] font-semibold text-charcoal/50 leading-relaxed">
-            After adding a city, use <span className="text-indigo">Image</span> on the row to upload
-            a cover. That image is used for destinations, city pages, and other city UI.
+          <CustomSelect
+            options={stateOptions}
+            value={form.state}
+            onChange={(value) => setForm((f) => ({ ...f, state: value }))}
+            placeholder="Select state"
+            accent="terracotta"
+            searchable
+            buttonClassName="bg-cream border border-sand text-sm font-semibold px-3 py-2.5 rounded-xl"
+          />
+          <p className="text-[11px] font-semibold leading-relaxed text-charcoal/50">
+            Country is always India. After adding a city, use{" "}
+            <span className="text-terracotta">Cover</span> on the card to upload an image.
           </p>
         </div>
       }
@@ -306,30 +279,15 @@ export default function AdminLocationsPage() {
             onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
             placeholder="City"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <TextInput
-              value={editForm.state}
-              onChange={(e) => setEditForm((f) => ({ ...f, state: e.target.value }))}
-              placeholder="State"
-            />
-            <TextInput
-              value={editForm.country}
-              onChange={(e) => setEditForm((f) => ({ ...f, country: e.target.value }))}
-              placeholder="Country"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <TextInput
-              value={editForm.latitude}
-              onChange={(e) => setEditForm((f) => ({ ...f, latitude: e.target.value }))}
-              placeholder="Latitude"
-            />
-            <TextInput
-              value={editForm.longitude}
-              onChange={(e) => setEditForm((f) => ({ ...f, longitude: e.target.value }))}
-              placeholder="Longitude"
-            />
-          </div>
+          <CustomSelect
+            options={stateOptions}
+            value={editForm.state}
+            onChange={(value) => setEditForm((f) => ({ ...f, state: value }))}
+            placeholder="Select state"
+            accent="terracotta"
+            searchable
+            buttonClassName="bg-cream border border-sand text-sm font-semibold px-3 py-2.5 rounded-xl"
+          />
         </div>
       }
     />

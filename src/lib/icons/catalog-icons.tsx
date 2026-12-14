@@ -33,7 +33,7 @@ import {
   Wifi,
   Wrench,
   type LucideIcon,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import {
   CATALOG_ICON_NAMES,
   DEFAULT_CATEGORY_ICON,
@@ -50,7 +50,7 @@ export {
   type CatalogIconName,
 } from "@/lib/icons/catalog-icon-names";
 
-/** Lucide icons available for categories, amenities, and service types. */
+/** Icons available for categories, amenities, and service types. */
 export const CATALOG_ICONS: Record<CatalogIconName, LucideIcon> = {
   Home,
   Building2,

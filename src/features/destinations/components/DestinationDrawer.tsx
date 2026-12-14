@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { X, Star, TrendingUp, MapPin, BookOpen, ExternalLink, Compass, Sparkles, HeartHandshake, ShieldCheck, ArrowRight } from "lucide-react";
+import { X, Star, TrendingUp, MapPin, BookOpen, ExternalLink, Compass, Sparkles, HeartHandshake, ShieldCheck, ArrowRight } from "@/lib/icons/lucide";
 import { Destination, WeddingVenue, WeddingProperty } from "../data/destinations";
 import { destinationListingsHref, destinationSlug } from "../logic";
 import WeddingInquiryModal from "./WeddingInquiryModal";

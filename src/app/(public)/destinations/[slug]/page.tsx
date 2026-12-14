@@ -1,12 +1,13 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@/lib/icons/lucide";
 import {
   DESTINATIONS,
   destinationSlug,
   destinationsForProvidedCities,
   findDestinationBySlug,
+  normalizeDestinationSlug,
 } from "@/features/destinations/logic";
 import CityPageLayout from "@/features/destinations/components/CityPageLayout";
 import { createClient } from "@/lib/supabase/server";
@@ -21,14 +22,29 @@ export function generateStaticParams() {
   return DESTINATIONS.map((d) => ({ slug: destinationSlug(d.name) }));
 }
 
+async function loadCatalog() {
+  let locations: { city: string; state: string; coverImageUrl?: string | null; active?: boolean }[] =
+    [];
+  if (hasSupabaseEnv()) {
+    try {
+      const supabase = await createClient();
+      locations = await listActiveLocations(supabase);
+    } catch {
+      locations = [];
+    }
+  }
+  return destinationsForProvidedCities(locations);
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const destination = await resolveProvidedDestination(slug);
+  const catalog = await loadCatalog();
+  const destination = findDestinationBySlug(slug, catalog);
   if (!destination) {
     return { title: { absolute: "Destination Not Found | SqftGo" }, robots: { index: false } };
   }
   const title = `${destination.name} | ${destination.title} | SqftGo`;
-  const canonical = `/destinations/${slug}`;
+  const canonical = `/destinations/${normalizeDestinationSlug(slug)}`;
   return {
     title: { absolute: title },
     description: destination.desc,
@@ -42,29 +58,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-async function resolveProvidedDestination(slug: string) {
-  const raw = findDestinationBySlug(slug);
-  if (!raw) return null;
-
-  let locations: { city: string; state: string }[] = [];
-  if (hasSupabaseEnv()) {
-    try {
-      const supabase = await createClient();
-      locations = await listActiveLocations(supabase);
-    } catch {
-      locations = [];
-    }
-  }
-
-  const catalog = destinationsForProvidedCities(locations);
-  return (
-    catalog.find((d) => destinationSlug(d.name) === destinationSlug(raw.name)) ?? null
-  );
-}
-
 export default async function CityDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const destination = await resolveProvidedDestination(slug);
+  const catalog = await loadCatalog();
+  const destination = findDestinationBySlug(slug, catalog);
 
   if (!destination) {
     return (
@@ -86,20 +83,10 @@ export default async function CityDetailPage({ params }: PageProps) {
     );
   }
 
-  let providedDestinations = destinationsForProvidedCities([]);
-  if (hasSupabaseEnv()) {
-    try {
-      const supabase = await createClient();
-      providedDestinations = destinationsForProvidedCities(await listActiveLocations(supabase));
-    } catch {
-      // keep fallback catalog
-    }
-  }
-
   return (
     <CityPageLayout
       destination={destination}
-      providedDestinations={providedDestinations}
+      providedDestinations={catalog}
     />
   );
 }

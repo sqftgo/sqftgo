@@ -8,7 +8,7 @@ import {
   MessageSquare,
   ChevronDown,
   LifeBuoy,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { SearchInput, EmptyState, Panel, Alert } from "@/components/ui";
 import { notifyInfo } from "@/lib/errors/handle-client-error";
 

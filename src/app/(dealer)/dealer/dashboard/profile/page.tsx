@@ -13,27 +13,22 @@ import {
   Globe,
   ShieldCheck,
   Building2,
-  Award,
-  ChevronRight,
   FileCheck,
   MapPin,
   Phone,
   Mail,
-  Briefcase,
   Users,
   ExternalLink,
   CreditCard,
   CheckCircle2,
   Clock,
-  AlertCircle,
   Eye,
   Star,
   BadgeCheck,
   Image as ImageIcon,
   Edit3,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import {
-  DashboardPageHeader,
   Button,
   Alert,
   Panel,
@@ -42,15 +37,12 @@ import {
   TextInput,
   TextArea,
   CustomSelect,
-  GlobalLoading,
 } from "@/components/ui";
 import { findMyDirectoryProfile, filterMyProperties } from "@/lib/ownership";
-import { subscriptionService } from "@/services/subscription";
-import { listingPlanApi } from "@/services/listing-plans";
-import type { SubscriptionOverview } from "@/types/billing";
-import type { DealerListingQuotaView } from "@/types/listing-plan";
-import { formatPlanPrice } from "@/features/billing/plans";
 import { useActiveCities } from "@/hooks/useActiveCities";
+import { ROUTES } from "@/constants/routes";
+import { cn } from "@/lib/cn";
+import { DashboardPage } from "@/components/layout/DashboardPage";
 
 const CATEGORIES = [
   "Agent & Broker",
@@ -85,18 +77,12 @@ const SERVICES = [
 ];
 
 const TABS = [
-  { id: "Preview",      label: "Customer View",       icon: Eye },
-  { id: "Personal",     label: "Personal Info",       icon: User },
-  { id: "Business",     label: "Business & Branding", icon: Building2 },
-  { id: "KYC",          label: "KYC & RERA",          icon: FileCheck },
-  { id: "Services",     label: "Services & Hours",    icon: Globe },
-  { id: "Subscription", label: "Subscription",        icon: Award },
-];
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
-}
+  { id: "Preview", label: "Preview", description: "Public customer view", icon: Eye },
+  { id: "Personal", label: "Personal", description: "Name & contact", icon: User },
+  { id: "Business", label: "Business", description: "Brand & storefront", icon: Building2 },
+  { id: "KYC", label: "KYC & RERA", description: "Verification docs", icon: FileCheck },
+  { id: "Services", label: "Services", description: "Offers & hours", icon: Globe },
+] as const;
 
 export default function DealerProfilePage() {
   const { userEmail, userProfile, directoryProfiles, updateDirectoryProfile, properties } = useApp();
@@ -105,32 +91,10 @@ export default function DealerProfilePage() {
   const myProperties = filterMyProperties(properties, userProfile?.id, userEmail);
   const activeListings = myProperties.filter((p) => p.status === "Active");
 
-  const [activeTab, setActiveTab] = useState("Personal");
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]["id"]>("Personal");
   const [saved, setSaved] = useState(false);
   const [kyc, setKyc] = useState<DealerKycRecord | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  // Subscription state
-  const [overview, setOverview] = useState<SubscriptionOverview | null>(null);
-  const [quota, setQuota] = useState<DealerListingQuotaView | null>(null);
-  const [subLoading, setSubLoading] = useState(false);
-
-  const loadSub = useCallback(async () => {
-    setSubLoading(true);
-    try {
-      const [data, q] = await Promise.all([
-        subscriptionService.getOverview(),
-        listingPlanApi.getQuota().catch(() => null),
-      ]);
-      setOverview(data);
-      setQuota(q);
-    } catch { /* silently ignore */ }
-    finally { setSubLoading(false); }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === "Subscription") void loadSub();
-  }, [activeTab, loadSub]);
 
   const [form, setForm] = useState({
     firmName:        profile?.firmName        || "",
@@ -232,17 +196,6 @@ export default function DealerProfilePage() {
 
   const inputClass = "focus:border-indigo/40 focus:ring-indigo/10";
 
-  const subStatus = overview?.subscription?.status;
-  const subStatusConfig = {
-    active:   { tone: "success" as const, icon: CheckCircle2, label: "Active" },
-    pending:  { tone: "warning" as const, icon: Clock,         label: "Pending" },
-    past_due: { tone: "danger"  as const, icon: AlertCircle,   label: "Past Due" },
-    expired:  { tone: "danger"  as const, icon: AlertCircle,   label: "Expired" },
-    inactive: { tone: "neutral" as const, icon: CreditCard,    label: "No Plan" },
-    cancelled:{ tone: "neutral" as const, icon: CreditCard,    label: "Cancelled" },
-  };
-  const subConfig = subStatusConfig[subStatus as keyof typeof subStatusConfig] ?? subStatusConfig.inactive;
-
   const initials = (form.firmName || form.ownerName || "Dealer")
     .split(" ")
     .map((w) => w[0])
@@ -252,41 +205,96 @@ export default function DealerProfilePage() {
 
   const publicUrl = profile?.id ? `/dealers/${profile.id}` : null;
 
+  const completeness = [
+    Boolean(form.firmName.trim() && form.ownerName.trim()),
+    Boolean(form.city.trim() && form.mobile.trim()),
+    Boolean(form.description.trim().length >= 40),
+    Boolean(form.logoUrl.trim() || form.coverImageUrl.trim()),
+    Boolean(form.reraId.trim() || kyc?.status === "approved"),
+    form.servicesOffered.length > 0,
+  ];
+  const completenessPct = Math.round(
+    (completeness.filter(Boolean).length / completeness.length) * 100
+  );
+
   return (
-    <div className="p-4 sm:p-6 md:p-8 bg-[#faf8f5] min-h-screen text-charcoal w-full space-y-6">
-      <DashboardPageHeader
-        title="Dealer Profile"
-        description="Manage your verified directory storefront, branding, and customer-facing presence."
-        className="rounded-3xl"
-        actions={
-          <div className="flex items-center gap-2">
-            {publicUrl && (
-              <a
-                href={publicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo hover:text-indigo/80 bg-white border border-indigo/20 px-3.5 py-2 rounded-xl shadow-xs transition-colors"
+    <DashboardPage className="space-y-6 text-charcoal">
+      <section className="relative overflow-hidden rounded-[1.75rem] border border-indigo/10 bg-gradient-to-br from-white via-cream to-sand/40 shadow-[0_18px_40px_-28px_rgba(28,36,64,0.4)]">
+        <div className="relative flex flex-col gap-5 px-5 py-6 sm:px-8 sm:py-7">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 max-w-2xl text-left">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-terracotta">
+                Directory storefront
+              </p>
+              <h1 className="mt-2 font-serif text-2xl font-black tracking-tight text-indigo text-balance sm:text-3xl">
+                Dealer Profile
+              </h1>
+              <p className="mt-2 text-sm font-semibold leading-relaxed text-charcoal/55">
+                Manage personal details, branding, KYC, and services that power your public dealer
+                page.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+              {publicUrl ? (
+                <a
+                  href={publicUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo/15 bg-white px-3.5 py-2.5 text-[11px] font-black uppercase tracking-wider text-indigo transition-colors hover:bg-indigo/5"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Public page</span>
+                  <span className="sm:hidden">Public</span>
+                </a>
+              ) : null}
+              <Button
+                type="button"
+                variant={activeTab === "Preview" ? "outline" : "ghost"}
+                size="md"
+                onClick={() => setActiveTab(activeTab === "Preview" ? "Personal" : "Preview")}
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Open Public Page</span>
-                <span className="sm:hidden">Public</span>
-              </a>
-            )}
-            <Button
-              type="button"
-              variant={activeTab === "Preview" ? "outline" : "ghost"}
-              size="md"
-              onClick={() => setActiveTab(activeTab === "Preview" ? "Personal" : "Preview")}
-            >
-              {activeTab === "Preview" ? <Edit3 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              <span>{activeTab === "Preview" ? "Edit Mode" : "Customer View"}</span>
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => void handleSave()} size="md">
-              <Save className="w-4 h-4" /> Save Profile
-            </Button>
+                {activeTab === "Preview" ? (
+                  <Edit3 className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+                <span>{activeTab === "Preview" ? "Edit mode" : "Customer view"}</span>
+              </Button>
+              <Button type="button" variant="secondary" size="md" onClick={() => void handleSave()}>
+                <Save className="h-4 w-4" />
+                Save profile
+              </Button>
+            </div>
           </div>
-        }
-      />
+
+          <div className="flex flex-col gap-3 border-t border-indigo/8 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 flex-1 sm:max-w-md">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-charcoal/45">
+                  Profile completeness
+                </span>
+                <span className="text-[10px] font-black tabular-nums text-indigo">
+                  {completenessPct}%
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-indigo/10">
+                <div
+                  className="h-full rounded-full bg-indigo transition-[width] duration-300"
+                  style={{ width: `${completenessPct}%` }}
+                />
+              </div>
+            </div>
+            <Link
+              href={ROUTES.dealerSubscription}
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-indigo/10 bg-white/80 px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-charcoal/55 transition-colors hover:border-indigo/20 hover:text-indigo sm:self-auto"
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              Plans & Billing
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* ── Public Layout Hero Showcase (Mirrors Normal Customer View Header) ── */}
       <div className="relative rounded-[2rem] overflow-hidden border border-sand shadow-sm bg-white">
@@ -407,8 +415,12 @@ export default function DealerProfilePage() {
         <Alert variant="success" title="Profile updated" description="All changes are now synchronized with your public directory showcase." onDismiss={() => setSaved(false)} />
       )}
 
-      {/* ── Tabs Navigation ── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+      {/* ── Profile management sections ── */}
+      <div
+        className="grid grid-cols-2 gap-1 rounded-[1.35rem] border border-indigo/10 bg-white p-1.5 shadow-sm sm:grid-cols-3 lg:grid-cols-5"
+        role="tablist"
+        aria-label="Profile sections"
+      >
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -416,20 +428,28 @@ export default function DealerProfilePage() {
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={cn(
+                "rounded-[1.1rem] px-3 py-3 text-left transition-colors active:scale-[0.99]",
                 active
-                  ? "bg-indigo text-white shadow-sm"
-                  : "bg-white border border-sand text-charcoal/70 hover:border-indigo/30 hover:text-indigo"
-              }`}
-            >
-              <Icon className={`w-3.5 h-3.5 ${active ? "text-white" : "text-charcoal/50"}`} />
-              <span>{tab.label}</span>
-              {tab.id === "Preview" && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-md bg-white/20 text-[9px] font-black uppercase tracking-wider">
-                  Live
-                </span>
+                  ? "bg-indigo text-white shadow-md shadow-indigo/20"
+                  : "text-charcoal/60 hover:bg-cream/80 hover:text-charcoal"
               )}
+            >
+              <span className="flex items-center gap-1.5">
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[11px] font-black uppercase tracking-wider">{tab.label}</span>
+              </span>
+              <p
+                className={cn(
+                  "mt-1 text-[10px] font-semibold leading-snug",
+                  active ? "text-white/70" : "text-charcoal/40"
+                )}
+              >
+                {tab.description}
+              </p>
             </button>
           );
         })}
@@ -1014,128 +1034,6 @@ export default function DealerProfilePage() {
               </div>
             )}
 
-            {/* ── Subscription ── */}
-            {activeTab === "Subscription" && (
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-sm font-serif font-black text-charcoal">Subscription & Plan</h3>
-                  <p className="text-[10px] text-charcoal/40 font-semibold mt-0.5">
-                    Your current SqftGo partner plan status and listing quota.
-                  </p>
-                </div>
-
-                {subLoading ? (
-                  <GlobalLoading label="Loading subscription…" />
-                ) : (
-                  <>
-                    {/* Status card */}
-                    <div className={`flex items-center gap-4 p-5 rounded-2xl border ${
-                      subStatus === "active"
-                        ? "bg-emerald-50 border-emerald-200"
-                        : subStatus === "pending"
-                          ? "bg-amber-50 border-amber-200"
-                          : "bg-sand/30 border-indigo/10"
-                    }`}>
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                        subStatus === "active" ? "bg-emerald-500/15 text-emerald-600"
-                          : subStatus === "pending" ? "bg-amber-500/15 text-amber-600"
-                          : "bg-indigo/10 text-indigo"
-                      }`}>
-                        <subConfig.icon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <p className="text-sm font-black text-charcoal">
-                            {subStatus === "active" ? "SqftGo Starter · ₹99/month" : "No Active Plan"}
-                          </p>
-                          <Badge tone={subConfig.tone} size="sm">{subConfig.label}</Badge>
-                        </div>
-                        {overview?.subscription && subStatus !== "inactive" ? (
-                          <p className="text-xs font-semibold text-charcoal/55">
-                            {subStatus === "active"
-                              ? `Renews ${formatDate(overview.subscription.currentPeriodEnd)}`
-                              : `Period ended ${formatDate(overview.subscription.currentPeriodEnd)}`}
-                            {" · "}
-                            {formatPlanPrice(overview.subscription.amountPaise)}/month
-                          </p>
-                        ) : (
-                          <p className="text-xs font-semibold text-charcoal/55">
-                            Subscribe to unlock all features — just ₹99/month.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Quota grid */}
-                    {quota && (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {[
-                          { label: "Listings Used",   value: quota.used },
-                          { label: "Included Cap",    value: quota.unlimited ? "Unlimited" : quota.quota },
-                          { label: "Bought Packs",    value: quota.purchased },
-                          { label: "Slots Remaining", value: quota.unlimited ? "∞" : quota.remaining },
-                        ].map(({ label, value }) => (
-                          <div key={label} className="bg-sand/25 border border-indigo/5 rounded-2xl p-4 text-center">
-                            <p className="text-xl font-serif font-black text-indigo">{value}</p>
-                            <p className="text-[9px] font-black text-charcoal/40 uppercase tracking-widest mt-0.5">{label}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Active listings from profile */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-indigo/4 border border-indigo/10 rounded-2xl p-4">
-                        <p className="text-2xl font-serif font-black text-indigo">{myProperties.length}</p>
-                        <p className="text-[9px] font-black text-charcoal/40 uppercase tracking-widest mt-0.5">Total Listings</p>
-                      </div>
-                      <div className="bg-emerald-50 border border-emerald-200/60 rounded-2xl p-4">
-                        <p className="text-2xl font-serif font-black text-emerald-600">{activeListings.length}</p>
-                        <p className="text-[9px] font-black text-charcoal/40 uppercase tracking-widest mt-0.5">Active Listings</p>
-                      </div>
-                    </div>
-
-                    {/* Recent payments */}
-                    {overview?.recentPayments?.length ? (
-                      <div>
-                        <p className="text-[10px] font-black text-charcoal/40 uppercase tracking-widest mb-3">Recent Payments</p>
-                        <div className="divide-y divide-sand/60 rounded-2xl border border-indigo/10 overflow-hidden">
-                          {overview.recentPayments.slice(0, 3).map((p) => (
-                            <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 bg-white">
-                              <div>
-                                <p className="text-xs font-black capitalize text-charcoal">SqftGo {p.planId}</p>
-                                <p className="text-[11px] font-semibold text-charcoal/45">{formatDate(p.paidAt ?? p.createdAt)}</p>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <p className="text-xs font-black tabular-nums text-charcoal">{formatPlanPrice(p.amountPaise)}</p>
-                                <Badge size="sm" tone={p.status === "paid" ? "success" : p.status === "failed" ? "danger" : "neutral"}>
-                                  {p.status}
-                                </Badge>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {/* CTA */}
-                    <div className="flex items-center justify-between pt-2 border-t border-sand">
-                      <p className="text-xs font-semibold text-charcoal/50">
-                        Manage billing, checkout, and renewal on the Plans page.
-                      </p>
-                      <Link
-                        href="/dealer/dashboard/subscription"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo hover:text-indigo/80 border border-indigo/20 px-4 py-2 rounded-xl hover:bg-indigo/5 transition-colors"
-                      >
-                        <CreditCard className="w-3.5 h-3.5" />
-                        Plans & Billing
-                      </Link>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
             {/* Save footer */}
             {(activeTab === "Personal" || activeTab === "Business" || activeTab === "Services") && (
               <div className="flex justify-end pt-4 border-t border-indigo/5 mt-2">
@@ -1147,6 +1045,6 @@ export default function DealerProfilePage() {
           </Panel>
         </form>
       )}
-    </div>
+    </DashboardPage>
   );
 }

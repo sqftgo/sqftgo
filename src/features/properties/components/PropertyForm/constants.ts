@@ -5,7 +5,7 @@ import {
   Image,
   CheckCircle2,
   FileText,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 
 export const CREATE_STEPS = [
   { title: "Basic Info", desc: "Title, type & purpose", icon: Building2 },
@@ -16,8 +16,9 @@ export const CREATE_STEPS = [
   { title: "Review & Publish", desc: "Verify details and submit", icon: FileText },
 ];
 
+/** Matches Firecrawl Alexandria search (`sell`|`rent`) and Property Profile sale/rent badges. */
 export const PURPOSES = [
-  { value: "buy", label: "For Sale" },
+  { value: "sell", label: "For Sale" },
   { value: "rent", label: "For Rent" },
   { value: "lease", label: "For Lease" },
 ];
@@ -28,11 +29,6 @@ export const STATUSES = [
   { value: "Sold", label: "Sold" },
   { value: "Rented", label: "Rented" },
   { value: "Draft", label: "Draft" },
-];
-
-export const DEFAULT_IMAGES = [
-  "https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80",
 ];
 
 export const labelClassName = "text-[9px] font-black text-charcoal/45 uppercase tracking-widest";

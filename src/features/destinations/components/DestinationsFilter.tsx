@@ -1,5 +1,6 @@
+"use client";
+
 import React from "react";
-import { Filter } from "lucide-react";
 
 interface DestinationsFilterProps {
   tags: string[];
@@ -12,28 +13,47 @@ export default function DestinationsFilter({
   tags,
   activeFilter,
   setActiveFilter,
-  tagStats
+  tagStats,
 }: DestinationsFilterProps) {
   return (
-    <div className="flex flex-col items-center gap-3 mb-12 relative z-30">
-      <div className="flex items-center gap-2 overflow-x-auto max-w-full no-scrollbar px-4 bg-white/70 backdrop-blur-md rounded-full shadow-sm border border-sand p-1.5">
-        <Filter className="w-3.5 h-3.5 text-indigo ml-2 flex-shrink-0" />
-        {tags.map(tag => {
+    <div className="flex flex-col gap-4 mb-8">
+      <div>
+        <h2 className="font-serif font-black text-2xl md:text-3xl text-charcoal tracking-tight">
+          Choose a market
+        </h2>
+        <p className="mt-1.5 text-sm text-charcoal/55 font-medium max-w-[52ch]">
+          Pick a region, refine if needed, then open a city guide for venues and live listings.
+        </p>
+      </div>
+
+      <div
+        className="flex items-center gap-2 overflow-x-auto max-w-full no-scrollbar py-1"
+        role="tablist"
+        aria-label="Destination regions"
+      >
+        {tags.map((tag) => {
           const isActive = activeFilter === tag;
           const stats = tagStats[tag];
           return (
             <button
               key={tag}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveFilter(tag)}
-              className={`flex-shrink-0 px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${isActive
-                  ? "bg-indigo text-white shadow-md shadow-indigo/25"
-                  : "text-charcoal/70 hover:text-indigo hover:bg-sand/30"
-                }`}
+              className={`shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
+                isActive
+                  ? "bg-indigo text-white shadow-sm"
+                  : "bg-white border border-sand text-charcoal/70 hover:border-indigo/30 hover:text-indigo"
+              }`}
               suppressHydrationWarning
             >
               <span>{tag}</span>
-              <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-black ${isActive ? "bg-white/20 text-white" : "bg-sand text-charcoal/50"
-                }`}>
+              <span
+                className={`tabular-nums text-[10px] px-1.5 py-0.5 rounded-md font-bold ${
+                  isActive ? "bg-white/15 text-white" : "bg-sand/80 text-charcoal/50"
+                }`}
+              >
                 {stats ? stats.cities : 0}
               </span>
             </button>

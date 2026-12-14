@@ -9,15 +9,20 @@ import type { FormState, SetFormField } from "../types";
 type BasicInfoStepProps = {
   form: FormState;
   set: SetFormField;
+  /** Live category names from /api/categories — keeps type filters Firecrawl-accurate. */
+  typeOptions?: string[];
 };
 
-export function BasicInfoStep({ form, set }: BasicInfoStepProps) {
+export function BasicInfoStep({ form, set, typeOptions }: BasicInfoStepProps) {
+  const types =
+    typeOptions && typeOptions.length > 0 ? typeOptions : [...PROPERTY_TYPES];
+
   return (
     <div className="space-y-6">
       <div className="text-left">
         <h2 className="text-lg font-serif font-black text-indigo">Basic Information</h2>
         <p className="text-charcoal/50 text-[11px] font-semibold mt-1">
-          Provide the essential details about your property listing.
+          These fields become the Property Profile headline, badges, About copy, and RERA strip.
         </p>
       </div>
 
@@ -25,7 +30,7 @@ export function BasicInfoStep({ form, set }: BasicInfoStepProps) {
         <FormField
           label="Property Title"
           required
-          hint="Make it descriptive and highlight key selling points."
+          hint="Shown as the H1 on the public Property Profile."
         >
           <TextInput
             value={form.title}
@@ -35,26 +40,38 @@ export function BasicInfoStep({ form, set }: BasicInfoStepProps) {
         </FormField>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField label="Property Type" required>
+          <FormField
+            label="Property Type"
+            required
+            hint="Must match an active category (exact name for search / Firecrawl filters)."
+          >
             <CustomSelect
-              options={PROPERTY_TYPES.map((t) => ({ label: t, value: t }))}
+              options={types.map((t) => ({ label: t, value: t }))}
               value={form.type}
               onChange={(val) => set("type", val)}
               buttonClassName={selectBtnClass}
             />
           </FormField>
 
-          <FormField label="Listing Purpose" required>
+          <FormField
+            label="Listing Purpose"
+            required
+            hint="Sale listings use sell so public search and Firecrawl stay aligned."
+          >
             <CustomSelect
               options={PURPOSES}
-              value={form.purpose}
+              value={form.purpose === "buy" ? "sell" : form.purpose}
               onChange={(val) => set("purpose", val)}
               buttonClassName={selectBtnClass}
             />
           </FormField>
         </div>
 
-        <FormField label="Description" required>
+        <FormField
+          label="Description"
+          required
+          hint="Appears under About this Property — use real facts, not placeholders."
+        >
           <TextArea
             value={form.description}
             onChange={(e) => set("description", e.target.value)}
@@ -65,7 +82,7 @@ export function BasicInfoStep({ form, set }: BasicInfoStepProps) {
 
         <FormField
           label="RERA ID (Optional)"
-          hint="Properties with a valid RERA ID are flagged as verified."
+          hint="When set, the Property Profile shows a RERA badge with this exact ID."
         >
           <TextInput
             value={form.reraId}

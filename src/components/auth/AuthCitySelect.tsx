@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MapPin } from "lucide-react";
+import { MapPin } from "@/lib/icons/lucide";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { useActiveCities } from "@/hooks/useActiveCities";
 
@@ -30,8 +30,8 @@ export function AuthCitySelect({
   if (!locationsReady) {
     return (
       <div className="flex flex-col gap-1.5">
-        <span className="text-slate-500">{label}</span>
-        <div className="w-full bg-slate-50 border border-sand rounded-xl py-3 px-4 text-charcoal/40">
+        <span className="text-[11px] font-bold tracking-wide text-charcoal/55">{label}</span>
+        <div className="w-full rounded-xl border border-sand/80 bg-white/80 px-4 py-3.5 text-sm text-charcoal/40 shadow-[var(--shadow-card-inset)]">
           Loading cities…
         </div>
       </div>
@@ -41,8 +41,8 @@ export function AuthCitySelect({
   if (options.length === 0) {
     return (
       <div className="flex flex-col gap-1.5">
-        <span className="text-slate-500">{label}</span>
-        <div className="w-full bg-rose-50 border border-rose-100 rounded-xl py-3 px-4 text-rose-600 text-[11px] font-semibold">
+        <span className="text-[11px] font-bold tracking-wide text-charcoal/55">{label}</span>
+        <div className="w-full rounded-xl border border-rose-200/80 bg-rose-50 px-4 py-3.5 text-[12px] font-semibold text-rose-700">
           No cities available. Ask an admin to activate locations.
         </div>
       </div>
@@ -51,7 +51,7 @@ export function AuthCitySelect({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-slate-500">
+      <label className="text-[11px] font-bold tracking-wide text-charcoal/55">
         {label}
         {required ? <span className="text-rose-500"> *</span> : null}
       </label>
@@ -66,11 +66,11 @@ export function AuthCitySelect({
             const loc = activeLocations.find((l) => l.id === id);
             onChange(id, loc?.city ?? "");
           }}
-          buttonClassName={`w-full bg-slate-50 border border-sand rounded-xl py-3 pl-10 pr-10 text-left text-charcoal focus:outline-none ${
+          buttonClassName={`w-full rounded-xl border border-sand/80 bg-white/80 py-3.5 pl-11 pr-10 text-left text-sm font-semibold text-charcoal shadow-[var(--shadow-card-inset)] focus:outline-none focus:border-indigo/50 focus:ring-2 focus:ring-indigo/15 ${
             disabled ? "opacity-50 pointer-events-none" : ""
           }`}
         />
-        <MapPin className="absolute left-3.5 top-3.5 w-4.5 h-4.5 text-charcoal/40 pointer-events-none z-10" />
+        <MapPin className="pointer-events-none absolute top-1/2 left-3.5 z-10 h-4 w-4 -translate-y-1/2 text-charcoal/35" />
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ export { HomeTopPicks } from "./components/HomeTopPicks";
 export { HomeDealerProjects } from "./components/HomeDealerProjects";
 export { HomeProminentProjects } from "./components/HomeProminentProjects";
 export { HomeHighlightedProjects } from "./components/HomeHighlightedProjects";
-export { HomeTrustedDevelopers } from "./components/HomeTrustedDevelopers";
+export { HomeTopDealers } from "./components/HomeTopDealers";
 export { HomeNewlyAdded } from "./components/HomeNewlyAdded";
 export { HomeSellCta } from "./components/HomeSellCta";
 export { HomeShortlistToast } from "./components/HomeShortlistToast";

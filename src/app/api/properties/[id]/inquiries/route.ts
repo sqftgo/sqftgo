@@ -1,6 +1,10 @@
 import { type NextRequest } from "next/server";
 import { authenticateApiRequest, jsonError, jsonOk } from "@/lib/api/auth";
 import { enforcePublicRateLimit } from "@/lib/auth/rate-limit";
+import {
+  consumeCredit,
+  refundCredit,
+} from "@/lib/billing/buyer-contact-credits";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasServiceRoleKey, hasSupabaseEnv } from "@/lib/supabase/env";
 import { mapInquiryRow } from "@/lib/mappers/inquiry";
@@ -87,16 +91,48 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const input = parsed.data;
 
-  // When signed in, bind inquiry to the account email so "My Inquiries" can find it.
   const { user, profile } = await authenticateApiRequest(request);
-  const boundEmail =
-    user && profile?.email
-      ? profile.email.toLowerCase()
-      : input.email.toLowerCase();
-  const boundName =
-    user && profile?.name?.trim()
-      ? profile.name.trim()
-      : input.name;
+  if (!user || !profile) {
+    return jsonError("Sign in to contact the owner", 401, {
+      code: "AUTH_REQUIRED",
+    });
+  }
+  if (profile.status === "suspended") return jsonError("Forbidden", 403);
+
+  const boundEmail = profile.email
+    ? profile.email.toLowerCase()
+    : input.email.toLowerCase();
+  const boundName = profile.name?.trim() ? profile.name.trim() : input.name;
+
+  const isOwner = prop.owner_id === user.id;
+  const skipCredits =
+    isOwner || profile.role === "admin" || profile.role === "broker";
+
+  let consumed = false;
+  if (!skipCredits) {
+    try {
+      const result = await consumeCredit(admin, user.id);
+      if (!result.ok) {
+        return jsonError(
+          "You have used all contact credits. Buy 5 more to keep inquiring.",
+          402,
+          {
+            code: "CONTACT_CREDITS_EXHAUSTED",
+            remaining: 0,
+            freeLimit: result.freeLimit,
+            bonusCredits: result.bonusCredits,
+            usedCredits: result.usedCredits,
+          }
+        );
+      }
+      consumed = true;
+    } catch (err) {
+      return jsonError(
+        err instanceof Error ? err.message : "Unable to check contact credits",
+        500
+      );
+    }
+  }
 
   const { data, error: insertError } = await admin
     .from("property_inquiries")
@@ -112,6 +148,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .single();
 
   if (insertError || !data) {
+    if (consumed) {
+      void refundCredit(admin, user.id);
+    }
     return jsonError(insertError?.message ?? "Unable to submit inquiry", 500);
   }
 

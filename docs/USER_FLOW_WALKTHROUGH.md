@@ -17,6 +17,7 @@ pnpm dev
 |------|-------|----------|----------|
 | Buyer / user | `user@sqftgo.com` | `sqftgo26` | Home / public pages |
 | Broker / dealer | `broker@sqftgo.com` | `sqftgo26` | `/dealer/dashboard` |
+| Service provider | `service@sqftgo.com` | OTP `+91 9876501234` (acct pwd `sqftgo26`) | `/services/manage` |
 | Admin | `admin@sqftgo.com` | `sqftgo26` | `/admin` |
 
 **Tips**

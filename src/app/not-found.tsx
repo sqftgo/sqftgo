@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Compass, ArrowRight } from "lucide-react";
+import { Compass, ArrowRight } from "@/lib/icons/lucide";
 import { motion } from "framer-motion";
 
 export default function NotFound() {

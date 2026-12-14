@@ -7,10 +7,14 @@ import { ALL_BHARAT_CITY, isAllBharatCity } from "@/constants/cities";
 import type { Property } from "@/types";
 import { CustomSelect, EmptyState } from "@/components/ui";
 import { PropertyCard, FilterPanel, type FilterState } from "@/features/properties";
-import { CityMap } from "@/features/locations";
-import { SlidersHorizontal, Grid3X3, List, Map, Search } from "lucide-react";
+import {
+  FilterHorizontalIcon,
+  GridViewIcon,
+  ListViewIcon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeIcon } from "@/lib/icons/hugeicon";
 import { motion, AnimatePresence } from "framer-motion";
-import { useBudgetPriceOptions } from "@/features/admin";
 import { useActiveCities } from "@/hooks/useActiveCities";
 import { useListingFilters } from "@/hooks/useListingFilters";
 import { matchesCustomListingFilter } from "@/lib/listing-filters/match";
@@ -41,8 +45,17 @@ const filterProperties = (
     // 2. Locality check
     if (enabled("locality") && filters.locality && !p.locality.toLowerCase().includes(filters.locality.toLowerCase())) return false;
 
-    // 3. Purpose (rent vs buy)
-    if (enabled("purpose") && filters.purpose !== "all" && p.purpose !== filters.purpose) return false;
+    // 3. Purpose — buy/sell are one "for sale" inventory
+    if (enabled("purpose") && filters.purpose !== "all") {
+      const saleModes = new Set(["buy", "sell"]);
+      const isSaleFilter = saleModes.has(filters.purpose);
+      const isSaleListing = saleModes.has(p.purpose);
+      if (isSaleFilter) {
+        if (!isSaleListing) return false;
+      } else if (p.purpose !== filters.purpose) {
+        return false;
+      }
+    }
 
     // 4. Property Type
     if (enabled("type") && filters.type !== "any" && p.type !== filters.type) return false;
@@ -103,7 +116,6 @@ const filterProperties = (
 function ListingsContent() {
   const searchParams = useSearchParams();
   const { properties, selectedCity, setSelectedCity, propertiesError, propertiesReady, categories } = useApp();
-  const budgetOptions = useBudgetPriceOptions();
   const { cityOptions } = useActiveCities();
   const { filters: listingFilters, isOn } = useListingFilters();
 
@@ -127,8 +139,7 @@ function ListingsContent() {
 
   const [sortOrder, setSortOrder] = useState<string>("latest");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
-  const [viewMode, setViewMode] = useState<"grid" | "list" | "split">("list");
-  const [activeMapCity, setActiveMapCity] = useState<string>(selectedCity);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("list");
   // Sync parameters from URL
   useEffect(() => {
     const rawUrlCity = searchParams.get("city") || selectedCity;
@@ -151,26 +162,25 @@ function ListingsContent() {
       max = parts.length > 1 ? parts[1] : "";
     }
 
-    setFilters({
+    setFilters((prev) => ({
+      ...prev,
       city: urlCity,
       locality: urlLocality,
       purpose: urlPurpose,
       type: urlType,
       bhk: urlBhk,
-      furnishing: [],
-      minPrice: min,
-      maxPrice: max,
+      minPrice: min || prev.minPrice,
+      maxPrice: max || prev.maxPrice,
       reraApprovedOnly: urlRera,
       featuredOnly: urlFeatured,
-      minSize: "",
-      maxSize: "",
-      selectedAmenities: [],
-      extra: {},
-    });
+    }));
     
     if (urlCity !== selectedCity) {
       setSelectedCity(urlCity);
     }
+    // selectedCity is only a fallback when the URL omits city — do not re-run on navbar city changes
+    // or URL-less filter edits will be wiped.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   // Keep filters.city in sync with context
@@ -178,7 +188,6 @@ function ListingsContent() {
     if (selectedCity !== filters.city) {
       setFilters((prev) => ({ ...prev, city: selectedCity }));
     }
-    setActiveMapCity(selectedCity);
   }, [selectedCity]);
 
   const handleFilterChange = (newFilters: FilterState) => {
@@ -275,7 +284,11 @@ function ListingsContent() {
               placeholder="e.g. Fateh Sagar, Malviya Nagar"
               className="bg-cream/40 border border-sand text-charcoal text-xs font-bold rounded-xl pl-8 pr-3 py-2.5 hover:border-terracotta focus:outline-none focus:border-terracotta transition-colors w-full"
             />
-            <Search className="w-3.5 h-3.5 text-charcoal/40 absolute left-3 top-1/2 -translate-y-1/2" />
+            <HugeIcon
+              icon={Search01Icon}
+              size={14}
+              className="text-charcoal/40 absolute left-3 top-1/2 -translate-y-1/2"
+            />
           </div>
         </div>
         ) : null}
@@ -303,38 +316,14 @@ function ListingsContent() {
           <CustomSelect
             options={[
               { label: "All Modes", value: "all" },
-              { label: "Buy", value: "buy" },
-              { label: "Sell", value: "sell" },
-              { label: "Rent", value: "rent" },
-              { label: "Lease", value: "lease" }
+              { label: "For Sale", value: "buy" },
+              { label: "For Rent", value: "rent" },
+              { label: "For Lease", value: "lease" }
             ]}
             value={filters.purpose}
             onChange={(val: string) => handleFilterChange({ ...filters, purpose: val as "buy" | "sell" | "rent" | "lease" | "all", minPrice: "", maxPrice: "" })}
             buttonClassName="bg-cream/40 border border-sand text-charcoal text-xs font-bold rounded-xl px-3 py-2.5 hover:border-terracotta transition-colors text-left w-full cursor-pointer"
           />
-        </div>
-        ) : null}
-
-        {isOn("price") ? (
-        <div className="flex flex-col gap-1.5 min-w-[260px] flex-grow">
-          <span className="text-[9px] font-bold text-charcoal/40 uppercase tracking-widest leading-none">Budget Price Range</span>
-          <div className="flex items-center gap-2">
-            <CustomSelect
-              options={filters.purpose === "rent" || filters.purpose === "lease" ? budgetOptions.rentMin : budgetOptions.buyMin}
-              value={filters.minPrice}
-              onChange={(val) => handleFilterChange({ ...filters, minPrice: val })}
-              className="w-full"
-              buttonClassName="bg-cream/40 border border-sand text-charcoal text-xs font-bold rounded-xl px-2.5 py-2.5 hover:border-terracotta transition-colors text-left w-full cursor-pointer"
-            />
-            <span className="text-charcoal/30 text-xs font-bold font-sans">to</span>
-            <CustomSelect
-              options={filters.purpose === "rent" || filters.purpose === "lease" ? budgetOptions.rentMax : budgetOptions.buyMax}
-              value={filters.maxPrice}
-              onChange={(val) => handleFilterChange({ ...filters, maxPrice: val })}
-              className="w-full"
-              buttonClassName="bg-cream/40 border border-sand text-charcoal text-xs font-bold rounded-xl px-2.5 py-2.5 hover:border-terracotta transition-colors text-left w-full cursor-pointer"
-            />
-          </div>
         </div>
         ) : null}
 
@@ -344,7 +333,7 @@ function ListingsContent() {
             onClick={() => setMobileFiltersOpen(true)}
             className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-sand bg-white text-charcoal text-xs font-bold flex-grow cursor-pointer"
           >
-            <SlidersHorizontal className="w-4 h-4 text-terracotta" />
+            <HugeIcon icon={FilterHorizontalIcon} size={16} className="text-terracotta" />
             <span>More Filters</span>
           </button>
         </div>
@@ -361,6 +350,7 @@ function ListingsContent() {
             onReset={resetFilters}
             showBasicFilters={false}
             listingFilters={listingFilters}
+            properties={properties}
           />
         </div>
 
@@ -378,13 +368,12 @@ function ListingsContent() {
 
               <div className="flex items-center gap-2">
 
-                {/* Grid / List / Map toggle */}
+                {/* Grid / List toggle */}
                 <div className="flex items-center bg-white border border-sand rounded-xl overflow-hidden shadow-sm">
                   {([
-                    { mode: "grid" as const, icon: Grid3X3, label: "Grid" },
-                    { mode: "list" as const, icon: List, label: "List" },
-                    { mode: "split" as const, icon: Map, label: "Map" },
-                  ]).map(({ mode, icon: Icon, label }) => (
+                    { mode: "grid" as const, icon: GridViewIcon, label: "Grid" },
+                    { mode: "list" as const, icon: ListViewIcon, label: "List" },
+                  ]).map(({ mode, icon, label }) => (
                     <button
                       key={mode}
                       type="button"
@@ -396,7 +385,7 @@ function ListingsContent() {
                           : "text-charcoal/60 hover:bg-sand/40 hover:text-indigo"
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <HugeIcon icon={icon} size={14} />
                       <span className="hidden sm:inline">{label}</span>
                     </button>
                   ))}
@@ -419,53 +408,42 @@ function ListingsContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              
-              {/* Cards Grid */}
-              <div className={`transition-all duration-300 flex flex-col gap-6 ${
-                viewMode === "split" ? "lg:col-span-7 xl:col-span-7" : "lg:col-span-12 xl:col-span-12"
-              }`}>
-                {sortedList.length > 0 ? (
-                  <AnimatePresence mode="wait">
-                    <motion.div 
-                      key={`${filters.city}-${filters.type}-${filters.purpose}-${viewMode}`}
-                      variants={listContainerVariants}
-                      initial="hidden"
-                      animate="show"
-                      className={`grid gap-5 ${
-                        viewMode === "grid"
-                          ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
-                          : viewMode === "split"
-                          ? "grid-cols-1 sm:grid-cols-2"
-                          : "grid-cols-1"
-                      }`}
-                    >
-                      {sortedList.map((property) => (
-                        <motion.div key={property.id} variants={cardItemVariants}>
-                          <PropertyCard 
-                            property={property} 
-                            onSelect={(p) => setActiveMapCity(p.city)}
-                            layout={viewMode === "list" ? "list" : "grid"}
-                          />
-                        </motion.div>
-                      ))}
-                    </motion.div>
-                  </AnimatePresence>
-                ) : (
-                  <EmptyState
-                    title="No Listings Found"
-                    description={`We couldn't find any properties matching your criteria in ${filters.city}. Try resetting the filters or modifying details.`}
-                    actionLabel="Reset Filters"
-                    onAction={resetFilters}
-                  />
-                )}
-              </div>
-
-              {/* Sticky Relocation Map (Map/Split mode) */}
-              {viewMode === "split" && (
-                <div className="lg:col-span-5 xl:col-span-5 lg:sticky lg:top-24 z-10 transition-all duration-300">
-                  <CityMap city={activeMapCity} />
+            <div className="flex flex-col gap-6">
+              {!propertiesReady && sortedList.length === 0 ? (
+                <div className="rounded-3xl border border-sand bg-white px-6 py-16 text-center">
+                  <div className="mx-auto mb-4 h-10 w-10 rounded-full border-2 border-terracotta border-t-transparent animate-spin" />
+                  <p className="text-sm font-semibold text-charcoal/60">Loading properties…</p>
                 </div>
+              ) : sortedList.length > 0 ? (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${filters.city}-${filters.type}-${filters.purpose}-${viewMode}`}
+                    variants={listContainerVariants}
+                    initial="hidden"
+                    animate="show"
+                    className={`grid gap-5 ${
+                      viewMode === "grid"
+                        ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+                        : "grid-cols-1"
+                    }`}
+                  >
+                    {sortedList.map((property) => (
+                      <motion.div key={property.id} variants={cardItemVariants}>
+                        <PropertyCard
+                          property={property}
+                          layout={viewMode === "list" ? "list" : "grid"}
+                        />
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
+              ) : (
+                <EmptyState
+                  title="No Listings Found"
+                  description={`We couldn't find any properties matching your criteria in ${filters.city}. Try resetting the filters or modifying details.`}
+                  actionLabel="Reset Filters"
+                  onAction={resetFilters}
+                />
               )}
             </div>
           </div>
@@ -498,6 +476,7 @@ function ListingsContent() {
                 onReset={resetFilters}
                 onClose={() => setMobileFiltersOpen(false)}
                 listingFilters={listingFilters}
+                properties={properties}
               />
             </motion.div>
           </>

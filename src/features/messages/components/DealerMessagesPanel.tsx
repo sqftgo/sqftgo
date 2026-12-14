@@ -8,7 +8,7 @@ import {
   MessageSquare,
   Plus,
   X,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion } from "framer-motion";
 import { useApp } from "@/context/AppContext";
 import { messageService } from "@/services";
@@ -147,23 +147,26 @@ export function DealerMessagesPanel() {
   }
 
   return (
-    <div className="space-y-4 flex flex-col min-h-[calc(100vh-220px)]">
-      <div className="flex justify-end shrink-0">
+    <div className="flex min-h-[calc(100vh-280px)] flex-col space-y-4">
+      <div className="flex shrink-0 flex-col gap-3 rounded-[1.35rem] border border-indigo/10 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs font-semibold text-charcoal/50">
+          Direct threads with buyers — reply from listing inquiries or start a new chat.
+        </p>
         <Button variant="secondary" size="sm" onClick={() => setComposeOpen(true)}>
-          <Plus className="w-4 h-4" /> Compose
+          <Plus className="h-4 w-4" /> Compose
         </Button>
       </div>
 
       {error ? (
-        <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2 shrink-0">
+        <p className="shrink-0 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
           {error}
         </p>
       ) : null}
 
-      <div className="bg-white/80 border border-indigo/10 rounded-3xl overflow-hidden flex flex-1 shadow-sm min-h-0">
-        <div className="w-full sm:w-72 border-r border-indigo/5 flex flex-col shrink-0 max-h-[50vh] sm:max-h-none">
-          <div className="p-4 border-b border-indigo/5 bg-white/40">
-            <p className="text-[10px] font-black text-charcoal/40 uppercase tracking-widest">
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-[1.5rem] border border-indigo/10 bg-white shadow-sm">
+        <div className="flex w-full max-h-[50vh] shrink-0 flex-col border-r border-indigo/5 sm:max-h-none sm:w-72">
+          <div className="border-b border-indigo/5 bg-cream/40 px-4 py-3">
+            <p className="text-[10px] font-black uppercase tracking-widest text-charcoal/40">
               Conversations
             </p>
           </div>

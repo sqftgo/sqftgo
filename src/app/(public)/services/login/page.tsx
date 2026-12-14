@@ -1,21 +1,44 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, LogIn, ShieldCheck, ArrowRight } from "lucide-react";
+import { Building2, LogIn, ShieldCheck, ArrowRight } from "@/lib/icons/lucide";
 import { useAuth } from "@/hooks/useAuth";
+import { useApp } from "@/context/AppContext";
+import { isServiceDirectoryCategory } from "@/features/dealers";
 import { ServiceProviderLoginModal } from "@/features/services/components/ServiceProviderLoginModal";
 
 export default function ServiceProfessionalLoginPage() {
   const router = useRouter();
-  const { isLoggedIn, sessionReady } = useAuth();
+  const { isLoggedIn, sessionReady, userEmail } = useAuth();
+  const { directoryProfiles, directoryProfilesReady, userProfile } = useApp();
   const [loginOpen, setLoginOpen] = useState(false);
 
+  const hasServiceProfile = useMemo(() => {
+    if (!isLoggedIn) return false;
+    return directoryProfiles.some(
+      (p) =>
+        isServiceDirectoryCategory(p.category) &&
+        (p.userId === userProfile?.id ||
+          p.email.toLowerCase() === (userEmail || "").toLowerCase())
+    );
+  }, [directoryProfiles, isLoggedIn, userEmail, userProfile?.id]);
+
   useEffect(() => {
-    if (!sessionReady || !isLoggedIn) return;
-    router.replace("/services/manage");
-  }, [sessionReady, isLoggedIn, router]);
+    if (!sessionReady || !isLoggedIn || !directoryProfilesReady) return;
+    // Only auto-enter manage when this session already owns a service profile.
+    // Signed-in buyers should still see the OTP login / register options.
+    if (hasServiceProfile) {
+      router.replace("/services/manage");
+    }
+  }, [
+    sessionReady,
+    isLoggedIn,
+    directoryProfilesReady,
+    hasServiceProfile,
+    router,
+  ]);
 
   return (
     <div className="min-h-[75vh] relative overflow-hidden">

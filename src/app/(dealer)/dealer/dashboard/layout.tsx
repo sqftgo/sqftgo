@@ -9,8 +9,9 @@ import { DashboardShell, type DashboardNavSection } from "@/components/layout/Da
 import { findMyDirectoryProfile } from "@/lib/ownership";
 import {
   LayoutDashboard, Building2, Plus, MessageSquare, BarChart3,
-  CreditCard, User, Settings, ShieldAlert, FolderKanban,
-} from "lucide-react";
+  CreditCard, User, Settings, ShieldAlert, FolderKanban, FileText,
+} from "@/lib/icons/lucide";
+import { ROUTES } from "@/constants/routes";
 
 export default function DealerDashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -51,60 +52,34 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
   const navSections: DashboardNavSection[] = useMemo(
     () => [
       {
-        title: "Core",
+        title: "Workspace",
         items: [
-          { href: "/dealer/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
-        ],
-      },
-      {
-        title: "Properties",
-        items: [
-          { href: "/dealer/dashboard/properties", label: "My Properties", icon: Building2 },
-          { href: "/dealer/dashboard/add-property", label: "Add Property", icon: Plus },
-          {
-            href: "/dealer/dashboard/properties",
-            label: "Drafts",
-            icon: Building2,
-            query: { status: "Draft" },
-          },
-        ],
-      },
-      {
-        title: "Projects",
-        items: [
-          { href: "/dealer/dashboard/projects", label: "My Projects", icon: FolderKanban },
-          { href: "/dealer/dashboard/add-project", label: "Add Project", icon: Plus },
-          {
-            href: "/dealer/dashboard/projects",
-            label: "Drafts",
-            icon: FolderKanban,
-            query: { status: "Draft" },
-          },
-        ],
-      },
-      {
-        title: "Leads & Inbox",
-        items: [
+          { href: "/dealer/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
           {
             href: "/dealer/dashboard/inquiries",
-            label: "Communications",
+            label: "Leads",
             icon: MessageSquare,
             badge: "inquiries",
           },
-        ],
-      },
-      {
-        title: "Analytics & Plans",
-        items: [
           { href: "/dealer/dashboard/analytics", label: "Analytics", icon: BarChart3 },
-          { href: "/dealer/dashboard/subscription", label: "Plans & Billing", icon: CreditCard },
         ],
       },
       {
-        title: "Business Account",
+        title: "Inventory",
         items: [
-          { href: "/dealer/dashboard/profile", label: "Dealer Profile", icon: User },
-          { href: "/dealer/dashboard/settings", label: "Settings", icon: Settings },
+          { href: ROUTES.dealerProperties, label: "My Properties", icon: Building2 },
+          { href: ROUTES.dealerAddProperty, label: "Add Property", icon: Plus },
+          { href: ROUTES.dealerProjects, label: "My Projects", icon: FolderKanban },
+          { href: ROUTES.dealerAddProject, label: "Add Project", icon: Plus },
+          { href: ROUTES.dealerDrafts, label: "Drafts", icon: FileText },
+        ],
+      },
+      {
+        title: "Business",
+        items: [
+          { href: ROUTES.dealerSubscription, label: "Plans & Billing", icon: CreditCard },
+          { href: ROUTES.dealerProfile, label: "Dealer Profile", icon: User },
+          { href: ROUTES.dealerSettings, label: "Settings", icon: Settings },
         ],
       },
     ],
@@ -122,10 +97,16 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
           Sign in with a broker account to manage listings and leads.
         </p>
         <Link
-          href="/login"
+          href="/login?next=/dealer/dashboard"
           className="block w-full py-3.5 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors mb-3"
         >
           Dealer Login
+        </Link>
+        <Link
+          href="/dealer/register"
+          className="block w-full py-3.5 border border-indigo/20 text-indigo text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-indigo/5 transition-colors mb-3"
+        >
+          Register as Dealer
         </Link>
         <Link
           href="/"
@@ -151,6 +132,7 @@ export default function DealerDashboardLayout({ children }: { children: React.Re
       profileName={brokerProfile?.firmName || userName || "Dealer Account"}
       profileEmail={userEmail || ""}
       profileInitial={brokerProfile?.ownerName?.charAt(0) || "D"}
+      profileImageUrl={brokerProfile?.logoUrl}
       navSections={navSections}
       getBadgeCount={(badge) => {
         if (badge === "inquiries") return newInquiryCount;

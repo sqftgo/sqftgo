@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import type { Property } from "@/types";
 import { useApp } from "@/context/AppContext";
-import { Calendar, CheckCircle2, Clock, User, Mail, Phone, MessageSquare } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, User, Mail, Phone, MessageSquare } from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 
 const TIME_SLOTS = [

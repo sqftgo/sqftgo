@@ -3,8 +3,9 @@ import { authenticateApiRequest, jsonError, jsonOk } from "@/lib/api/auth";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { hasServiceRoleKey, hasSupabaseEnv } from "@/lib/supabase/env";
-import { mapPropertyRow, mapUpdateToPatch } from "@/lib/mappers/property";
+import { mapPropertyRow, mapUpdateToPatch, toUiStatus } from "@/lib/mappers/property";
 import { notifyRole, notifyUser } from "@/lib/notifications/server";
+import { listingPublishAccuracyErrors } from "@/lib/property-listing-accuracy";
 import { requireActiveCity } from "@/lib/server/active-city";
 import { propertyUpdateSchema, zodErrorMessage } from "@/lib/validation/property";
 import type { Property } from "@/types";
@@ -117,6 +118,43 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   } else if (updates.status === "Active" || updates.status === "Pending Review") {
     // Clear stale feedback when approving or resubmitting.
     updates.rejectionReason = null;
+  }
+
+  const nextStatusUi = updates.status ?? toUiStatus(row.status);
+  if (!isAdmin && nextStatusUi !== "Draft") {
+    const merged = mapPropertyRow(row);
+    const accuracyErrors = listingPublishAccuracyErrors({
+      ...merged,
+      ...updates,
+      title: updates.title ?? merged.title,
+      type: updates.type ?? merged.type,
+      purpose: updates.purpose ?? merged.purpose,
+      description: updates.description ?? merged.description,
+      city: updates.city ?? merged.city,
+      locality: updates.locality ?? merged.locality,
+      size: updates.size ?? merged.size,
+      price: updates.price ?? merged.price,
+      furnished: updates.furnished ?? merged.furnished,
+      bhk: updates.bhk !== undefined ? updates.bhk : merged.bhk,
+      bathrooms: updates.bathrooms !== undefined ? updates.bathrooms : merged.bathrooms,
+      images: updates.images ?? merged.images,
+      latitude: updates.latitude !== undefined ? updates.latitude : merged.latitude,
+      longitude: updates.longitude !== undefined ? updates.longitude : merged.longitude,
+      nearbyHospital:
+        updates.nearbyHospital !== undefined ? updates.nearbyHospital : merged.nearbyHospital,
+      nearbySchool:
+        updates.nearbySchool !== undefined ? updates.nearbySchool : merged.nearbySchool,
+      nearbyTransportation:
+        updates.nearbyTransportation !== undefined
+          ? updates.nearbyTransportation
+          : merged.nearbyTransportation,
+      reraId: updates.reraId !== undefined ? updates.reraId : merged.reraId,
+      reraApproved:
+        updates.reraApproved !== undefined ? updates.reraApproved : merged.reraApproved,
+    });
+    if (accuracyErrors.length > 0) {
+      return jsonError(accuracyErrors[0], 400);
+    }
   }
 
   const patch = mapUpdateToPatch(updates);

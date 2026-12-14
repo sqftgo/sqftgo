@@ -7,6 +7,7 @@ import { propertyService } from "@/services";
 import { PropertyForm, type PropertyFormSubmitData } from "@/features/properties";
 import { isOwnProperty } from "@/lib/ownership";
 import { GlobalLoading } from "@/components/ui";
+import { DashboardPage } from "@/components/layout/DashboardPage";
 import type { Property } from "@/types";
 
 export default function EditPropertyPage() {
@@ -49,17 +50,18 @@ export default function EditPropertyPage() {
 
   if (accessDenied || !prop) {
     return (
-      <div className="p-8 text-center bg-[#faf8f5] min-h-screen flex flex-col items-center justify-center">
-        <div className="bg-white/80 border border-sand rounded-3xl p-8 max-w-sm w-full">
-          <p className="text-charcoal/50 font-bold text-sm">Property not found or access denied.</p>
+      <DashboardPage maxWidth="2xl" className="flex min-h-[50vh] flex-col items-center justify-center text-center">
+        <div className="w-full max-w-sm rounded-3xl border border-sand bg-white/80 p-8">
+          <p className="text-sm font-bold text-charcoal/50">Property not found or access denied.</p>
           <button
+            type="button"
             onClick={() => router.back()}
-            className="mt-4 w-full py-2.5 bg-indigo text-white text-xs font-black uppercase tracking-wider rounded-xl cursor-pointer"
+            className="mt-4 w-full cursor-pointer rounded-xl bg-indigo py-2.5 text-xs font-black uppercase tracking-wider text-white"
           >
             ← Go Back
           </button>
         </div>
-      </div>
+      </DashboardPage>
     );
   }
 
@@ -71,7 +73,13 @@ export default function EditPropertyPage() {
       description: data.description,
       city: data.city,
       state: data.state,
+      country: data.country,
       locality: data.locality,
+      formattedAddress: data.formattedAddress,
+      placeId: data.placeId,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      pinAdjusted: data.pinAdjusted,
       nearbyHospital: data.nearbyHospital,
       nearbySchool: data.nearbySchool,
       nearbyTransportation: data.nearbyTransportation,
@@ -82,12 +90,14 @@ export default function EditPropertyPage() {
       yearBuilt: data.yearBuilt,
       furnished: data.furnished,
       price: data.price || prop.price,
+      priceBreakdown: data.priceBreakdown ?? undefined,
       status: data.status,
       amenities: data.amenities,
       images: data.images,
       seoTitle: data.seoTitle,
       seoDescription: data.seoDescription,
       reraId: data.reraId,
+      reraApproved: data.reraApproved,
     });
     addLog({
       action: "Property Updated",
@@ -97,5 +107,9 @@ export default function EditPropertyPage() {
     });
   };
 
-  return <PropertyForm mode="edit" initialProperty={prop} onSubmit={handleSubmit} />;
+  return (
+    <DashboardPage>
+      <PropertyForm mode="edit" initialProperty={prop} onSubmit={handleSubmit} />
+    </DashboardPage>
+  );
 }
