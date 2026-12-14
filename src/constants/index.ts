@@ -14,6 +14,7 @@ export {
 export { ROUTES } from "./routes";
 export {
   DEMO_ACCOUNTS,
+  DEMO_SERVICE_PROVIDER,
   SESSION_STORAGE_KEY,
   type DemoAccount,
   type DemoRole,
