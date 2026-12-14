@@ -44,10 +44,10 @@ export function OtpCodeInput({
 
   return (
     <div className="flex flex-col gap-1.5" role="group" aria-label="Verification code">
-      <label htmlFor={`${id}-0`} className="text-slate-500">
+      <label htmlFor={`${id}-0`} className="text-[11px] font-bold tracking-wide text-charcoal/55">
         Verification code
       </label>
-      <div className="flex gap-2 justify-between">
+      <div className="flex justify-between gap-2">
         {digits.map((digit, index) => (
           <input
             key={index}
@@ -90,7 +90,7 @@ export function OtpCodeInput({
                 refs.current[index + 1]?.focus();
               }
             }}
-            className="w-11 h-12 sm:w-12 sm:h-13 text-center text-lg font-extrabold bg-slate-50 border border-sand rounded-xl focus:outline-none focus:border-indigo text-charcoal transition-colors disabled:opacity-50"
+            className="h-12 w-11 rounded-xl border border-sand/80 bg-white/80 text-center text-lg font-extrabold text-charcoal shadow-[var(--shadow-card-inset)] transition-[border-color,box-shadow,background-color] duration-200 focus:border-indigo/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo/15 disabled:opacity-50 sm:h-13 sm:w-12"
           />
         ))}
       </div>

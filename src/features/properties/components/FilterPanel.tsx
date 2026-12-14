@@ -1,18 +1,23 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { Filter, X, RefreshCw } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import {
+  Cancel01Icon,
+  FilterIcon,
+  RefreshCwIcon,
+} from "@hugeicons/core-free-icons";
+import { HugeIcon } from "@/lib/icons/hugeicon";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { useApp } from "@/context/AppContext";
 import {
   PROPERTY_TYPES,
-  SIZE_MIN_OPTIONS,
-  SIZE_MAX_OPTIONS,
   BHK_OPTIONS,
   AMENITIES as AMENITY_FALLBACK,
 } from "@/constants";
 import { useBudgetPriceOptions } from "@/features/admin";
 import { useActiveCities } from "@/hooks/useActiveCities";
+import { isAllBharatCity } from "@/constants/cities";
+import type { Property } from "@/types";
 import type {
   ListingFilter,
   ListingFilterExtra,
@@ -20,6 +25,9 @@ import type {
 } from "@/types/listing-filter";
 import { isCustomListingFilterKind } from "@/types/listing-filter";
 import { isListingFilterOn } from "@/lib/listing-filters/defaults";
+import { PriceRangeFilter } from "./PriceRangeFilter";
+
+const AMENITY_PREVIEW_COUNT = 8;
 
 export interface FilterState {
   city: string;
@@ -46,6 +54,8 @@ interface FilterPanelProps {
   onClose?: () => void;
   showBasicFilters?: boolean;
   listingFilters?: ListingFilter[];
+  /** Active listings used to show only amenities that exist for the current scope. */
+  properties?: Property[];
 }
 
 export const FilterPanel: React.FC<FilterPanelProps> = ({
@@ -56,10 +66,12 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   onClose,
   showBasicFilters = true,
   listingFilters = [],
+  properties = [],
 }) => {
   const { categories, amenities } = useApp();
   const { cityOptions } = useActiveCities();
   const budgetOptions = useBudgetPriceOptions();
+  const [showAllAmenities, setShowAllAmenities] = useState(false);
 
   const typeOptions = useMemo(() => {
     const live = categories.filter((c) => c.active).map((c) => c.name);
@@ -67,10 +79,81 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     return [{ label: "All Types", value: "any" }, ...types.map((t) => ({ label: t, value: t }))];
   }, [categories]);
 
-  const amenityOptions = useMemo(() => {
-    const live = amenities.filter((a) => a.active).map((a) => a.name);
+  const catalogAmenityNames = useMemo(() => {
+    const live = amenities
+      .filter((a) => a.active)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .map((a) => a.name);
     return live.length > 0 ? live : [...AMENITY_FALLBACK];
   }, [amenities]);
+
+  /** Amenities present on listings for city / purpose / type — not the full catalog. */
+  const amenityFacets = useMemo(() => {
+    const saleModes = new Set(["buy", "sell"]);
+    const scoped = properties.filter((p) => {
+      if (p.status !== "Active") return false;
+      if (
+        filters.city &&
+        !isAllBharatCity(filters.city) &&
+        p.city.toLowerCase() !== filters.city.toLowerCase()
+      ) {
+        return false;
+      }
+      if (filters.purpose !== "all") {
+        const isSaleFilter = saleModes.has(filters.purpose);
+        if (isSaleFilter) {
+          if (!saleModes.has(p.purpose)) return false;
+        } else if (p.purpose !== filters.purpose) {
+          return false;
+        }
+      }
+      if (filters.type !== "any" && p.type !== filters.type) return false;
+      return true;
+    });
+
+    const counts = new Map<string, number>();
+    const canonical = new Map<string, string>();
+    for (const name of catalogAmenityNames) {
+      canonical.set(name.toLowerCase(), name);
+    }
+
+    for (const p of scoped) {
+      const seen = new Set<string>();
+      for (const raw of p.amenities ?? []) {
+        const key = raw.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const label = canonical.get(key) ?? raw.trim();
+        if (!canonical.has(key) && catalogAmenityNames.length > 0) {
+          // Prefer catalog names; skip unknown one-offs unless catalog is empty fallback.
+          continue;
+        }
+        counts.set(label, (counts.get(label) ?? 0) + 1);
+      }
+    }
+
+    const selected = filters.selectedAmenities ?? [];
+    for (const sel of selected) {
+      if (!counts.has(sel)) counts.set(sel, 0);
+    }
+
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => {
+        const aSel = selected.includes(a.name) ? 1 : 0;
+        const bSel = selected.includes(b.name) ? 1 : 0;
+        if (aSel !== bSel) return bSel - aSel;
+        if (b.count !== a.count) return b.count - a.count;
+        return a.name.localeCompare(b.name);
+      });
+  }, [
+    catalogAmenityNames,
+    filters.city,
+    filters.purpose,
+    filters.selectedAmenities,
+    filters.type,
+    properties,
+  ]);
 
   const filterOn = (key: string) =>
     listingFilters.length === 0 ? true : isListingFilterOn(listingFilters, key);
@@ -132,10 +215,6 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     onFilterChange({ ...filters, furnishing: nextFurnishing });
   };
 
-  const handlePriceChange = (field: "minPrice" | "maxPrice", value: string) => {
-    onFilterChange({ ...filters, [field]: value });
-  };
-
   const handleToggleRera = () => {
     onFilterChange({ ...filters, reraApprovedOnly: !filters.reraApprovedOnly });
   };
@@ -144,9 +223,17 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     onFilterChange({ ...filters, featuredOnly: !filters.featuredOnly });
   };
 
-  const handleSizeChange = (field: "minSize" | "maxSize", value: string) => {
-    onFilterChange({ ...filters, [field]: value });
-  };
+  const priceBounds = useMemo(() => {
+    const isRent = filters.purpose === "rent" || filters.purpose === "lease";
+    const maxs = (isRent ? budgetOptions.rentMax : budgetOptions.buyMax)
+      .map((o) => Number(o.value))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    const floor = 0;
+    const ceil = maxs.length ? Math.max(...maxs) : isRent ? 200000 : 150000000;
+    // Rent/lease: ₹0, ₹500, ₹1,000…  Buy/sell: ₹0, ₹50,000, ₹1 Lakh…
+    const step = isRent ? 500 : 50000;
+    return { floor, ceil, step };
+  }, [budgetOptions, filters.purpose]);
 
   const handleAmenityToggle = (amenity: string) => {
     const current = filters.selectedAmenities || [];
@@ -167,7 +254,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-sand mb-5">
         <div className="flex items-center gap-2 font-serif font-black text-base text-indigo">
-          <Filter className="w-4.5 h-4.5 text-terracotta" />
+          <HugeIcon icon={FilterIcon} size={18} className="text-terracotta" />
           <span>Filter Properties</span>
         </div>
         <div className="flex items-center gap-2">
@@ -175,7 +262,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
             onClick={onReset}
             className="flex items-center gap-1 text-xs text-charcoal/60 hover:text-terracotta font-bold transition-colors"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <HugeIcon icon={RefreshCwIcon} size={14} />
             <span>Reset</span>
           </button>
           {onClose && (
@@ -183,7 +270,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
               onClick={onClose}
               className="p-1 rounded-lg hover:bg-sand/40 text-charcoal/60 md:hidden"
             >
-              <X className="w-4 h-4" />
+              <HugeIcon icon={Cancel01Icon} size={16} />
             </button>
           )}
         </div>
@@ -288,54 +375,24 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           </div>
         )}
 
-        {showBasicFilters && filterOn("price") && (
-          /* Price Range Filter */
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-bold text-indigo uppercase tracking-wide">
-              {filters.purpose === "rent" || filters.purpose === "lease" ? "Monthly Rent/Lease" : "Budget Price"}
-            </span>
-            <div className="flex flex-col gap-2">
-              <CustomSelect
-                options={filters.purpose === "rent" || filters.purpose === "lease" ? budgetOptions.rentMin : budgetOptions.buyMin}
-                value={filters.minPrice}
-                onChange={(val) => handlePriceChange("minPrice", val)}
-                className="w-full"
-                buttonClassName="bg-white border border-sand text-charcoal text-xs font-bold rounded-xl px-2.5 py-2.5 hover:border-terracotta transition-colors text-left"
-              />
-              <CustomSelect
-                options={filters.purpose === "rent" || filters.purpose === "lease" ? budgetOptions.rentMax : budgetOptions.buyMax}
-                value={filters.maxPrice}
-                onChange={(val) => handlePriceChange("maxPrice", val)}
-                className="w-full"
-                buttonClassName="bg-white border border-sand text-charcoal text-xs font-bold rounded-xl px-2.5 py-2.5 hover:border-terracotta transition-colors text-left"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Size Range Filter */}
-        {filterOn("size") ? (
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold text-indigo uppercase tracking-wide">
-            {listingFilters.find((f) => f.key === "size")?.label || "Property Size (sq.ft.)"}
-          </span>
-          <div className="flex flex-col gap-2">
-            <CustomSelect
-              options={SIZE_MIN_OPTIONS}
-              value={filters.minSize || ""}
-              onChange={(val) => handleSizeChange("minSize", val)}
-              className="w-full"
-              buttonClassName="bg-white border border-sand text-charcoal text-xs font-bold rounded-xl px-2.5 py-2.5 hover:border-terracotta transition-colors text-left"
-            />
-            <CustomSelect
-              options={SIZE_MAX_OPTIONS}
-              value={filters.maxSize || ""}
-              onChange={(val) => handleSizeChange("maxSize", val)}
-              className="w-full"
-              buttonClassName="bg-white border border-sand text-charcoal text-xs font-bold rounded-xl px-2.5 py-2.5 hover:border-terracotta transition-colors text-left"
-            />
-          </div>
-        </div>
+        {/* Amazon-style price range — always in the left / more-filters panel */}
+        {filterOn("price") ? (
+          <PriceRangeFilter
+            minPrice={filters.minPrice}
+            maxPrice={filters.maxPrice}
+            rangeMin={priceBounds.floor}
+            rangeMax={priceBounds.ceil}
+            step={priceBounds.step}
+            label={
+              listingFilters.find((f) => f.key === "price")?.label ||
+              (filters.purpose === "rent" || filters.purpose === "lease"
+                ? "Monthly rent / lease"
+                : "Price")
+            }
+            onChange={(min, max) =>
+              onFilterChange({ ...filters, minPrice: min, maxPrice: max })
+            }
+          />
         ) : null}
 
         {/* Verification & Curations Status */}
@@ -401,32 +458,51 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
           </div>
         )}
 
-        {/* Amenities checklist */}
-        {filterOn("amenities") ? (
-        <div className="flex flex-col gap-2 pt-4 border-t border-sand">
-          <span className="text-xs font-bold text-indigo uppercase tracking-wide">
-            {listingFilters.find((f) => f.key === "amenities")?.label || "Amenities"}
-          </span>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-2">
-            {amenityOptions.map((amenity) => {
-              const selected = (filters.selectedAmenities || []).includes(amenity);
-              return (
-                <label
-                  key={amenity}
-                  className="flex items-center gap-2 text-xs text-charcoal/80 font-semibold cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() => handleAmenityToggle(amenity)}
-                    className="rounded accent-terracotta text-terracotta focus:ring-terracotta w-4 h-4 cursor-pointer"
-                  />
-                  <span>{amenity}</span>
-                </label>
-              );
-            })}
+        {/* Amenities — only those available in the current city / purpose / type scope */}
+        {filterOn("amenities") && amenityFacets.length > 0 ? (
+          <div className="flex flex-col gap-2 pt-4 border-t border-sand">
+            <span className="text-xs font-bold text-indigo uppercase tracking-wide">
+              {listingFilters.find((f) => f.key === "amenities")?.label || "Amenities"}
+            </span>
+            <div className="flex flex-col gap-2">
+              {(showAllAmenities
+                ? amenityFacets
+                : amenityFacets.slice(0, AMENITY_PREVIEW_COUNT)
+              ).map(({ name, count }) => {
+                const selected = (filters.selectedAmenities || []).includes(name);
+                return (
+                  <label
+                    key={name}
+                    className="flex items-center justify-between gap-2 text-xs text-charcoal/80 font-semibold cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => handleAmenityToggle(name)}
+                        className="rounded accent-terracotta text-terracotta focus:ring-terracotta w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <span className="truncate">{name}</span>
+                    </span>
+                    <span className="tabular-nums text-[10px] font-bold text-charcoal/35 shrink-0">
+                      {count}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {amenityFacets.length > AMENITY_PREVIEW_COUNT ? (
+              <button
+                type="button"
+                onClick={() => setShowAllAmenities((v) => !v)}
+                className="self-start text-[11px] font-bold text-terracotta hover:text-terracotta-hover cursor-pointer"
+              >
+                {showAllAmenities
+                  ? "Show less"
+                  : `Show ${amenityFacets.length - AMENITY_PREVIEW_COUNT} more`}
+              </button>
+            ) : null}
           </div>
-        </div>
         ) : null}
 
         {customFilters.map((def) => {

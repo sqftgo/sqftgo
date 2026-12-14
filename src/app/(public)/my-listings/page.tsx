@@ -8,19 +8,18 @@ import { usePublicPlatformSettings } from "@/hooks/usePublicPlatformSettings";
 import { inquiryService } from "@/services";
 import { ROUTES } from "@/constants/routes";
 import { listingStatusLabel } from "@/lib/user-listings";
+import { ClientPortalHeader } from "@/components/shared/ClientPortalHeader";
 import type { PropertyInquiryView } from "@/types";
 import {
   Building2,
-  Mail,
   MapPin,
   MessageSquare,
   Plus,
   ShieldCheck,
   Clock,
   XCircle,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import {
-  Avatar,
   Badge,
   Button,
   EmptyState,
@@ -30,7 +29,7 @@ import {
 } from "@/components/ui";
 
 export default function MyListingsPage() {
-  const { isLoggedIn, sessionReady, userEmail, userName, userProfile, userRole } = useApp();
+  const { isLoggedIn, sessionReady, userProfile, userRole } = useApp();
   const settings = usePublicPlatformSettings();
   const mineQuery = usePropertiesQuery({ mine: true, limit: 20 });
   const listings = mineQuery.data?.items ?? [];
@@ -55,7 +54,6 @@ export default function MyListingsPage() {
     };
   }, [sessionReady, isLoggedIn]);
 
-  const displayName = (userName || userProfile?.name || "").trim() || userEmail.split("@")[0];
   const listingStatus = userProfile?.listingStatus ?? "none";
   const maxSlots = settings.maxListingsPerUser;
   const remaining = Math.max(
@@ -77,7 +75,7 @@ export default function MyListingsPage() {
   if (!sessionReady) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center">
-        <p className="text-sm font-semibold text-charcoal/50">Loading your profile…</p>
+        <p className="text-sm font-semibold text-charcoal/50">Loading your listings…</p>
       </div>
     );
   }
@@ -89,7 +87,7 @@ export default function MyListingsPage() {
           title="Sign in required"
           description="Sign in to manage your listings and see buyer inquiries."
         >
-          <Link href="/login">
+          <Link href="/login?next=/my-listings">
             <Button variant="secondary">Sign in</Button>
           </Link>
         </EmptyState>
@@ -109,59 +107,48 @@ export default function MyListingsPage() {
 
   const verifyTone =
     listingStatus === "approved"
-      ? "success"
+      ? ("success" as const)
       : listingStatus === "pending"
-        ? "warning"
+        ? ("warning" as const)
         : listingStatus === "rejected"
-          ? "danger"
-          : "info";
+          ? ("danger" as const)
+          : ("info" as const);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
-      <Panel padding="lg" rounded="3xl" className="shadow-lg bg-white/80">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <Avatar
-            name={displayName}
-            src={userProfile?.avatar}
-            size="xl"
-            shape="rounded"
-            tone="indigo"
-          />
-          <div className="flex-1 min-w-0">
-            <h1 className="text-2xl font-serif font-black text-charcoal capitalize truncate">
-              {displayName}
-            </h1>
-            <div className="flex items-center gap-2 mt-1">
-              <Mail className="w-4 h-4 text-charcoal/40" />
-              <p className="text-sm text-charcoal/60 font-semibold truncate">{userEmail}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 mt-3">
-              <Badge tone={verifyTone} size="sm">
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3" />
-                  {listingStatusLabel(listingStatus)}
-                </span>
-              </Badge>
-              {userProfile?.listingVerifiedAt ? (
-                <span className="text-[10px] font-bold text-charcoal/40 uppercase tracking-wider">
-                  Verified {new Date(userProfile.listingVerifiedAt).toLocaleDateString("en-IN")}
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-3 text-sm text-charcoal/60 font-medium max-w-xl">
-              You can list up to 2 properties. Each listing stays private until an admin
-              approves it. Include nearest hospital, school, and transportation on every listing.
-            </p>
-          </div>
-          {canAdd ? (
+    <div className="max-w-6xl mx-auto px-4 py-8 md:py-10 space-y-6">
+      <ClientPortalHeader
+        title="My listings"
+        description={
+          <>
+            List up to {maxSlots}{" "}
+            {maxSlots === 1 ? "property" : "properties"}. Each stays private until an admin
+            approves it.
+          </>
+        }
+        actions={
+          canAdd ? (
             <Link href={ROUTES.postProperty}>
               <Button>
                 <Plus className="w-4 h-4" /> Add property
               </Button>
             </Link>
-          ) : null}
-        </div>
-      </Panel>
+          ) : null
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={verifyTone} size="sm">
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="w-3 h-3" />
+            {listingStatusLabel(listingStatus)}
+          </span>
+        </Badge>
+        {userProfile?.listingVerifiedAt ? (
+          <span className="text-[10px] font-bold text-charcoal/40 uppercase tracking-wider">
+            Verified {new Date(userProfile.listingVerifiedAt).toLocaleDateString("en-IN")}
+          </span>
+        ) : null}
+      </div>
 
       <KpiGrid className="sm:grid-cols-3">
         <StatCard
@@ -203,12 +190,14 @@ export default function MyListingsPage() {
             {listings.map((prop) => (
               <div key={prop.id} className="flex items-center gap-4 p-4">
                 <div className="w-14 h-14 rounded-xl overflow-hidden bg-sand/35 shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={prop.images?.[0]}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
+                  {prop.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={prop.images[0]}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : null}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-charcoal truncate">{prop.title}</p>
