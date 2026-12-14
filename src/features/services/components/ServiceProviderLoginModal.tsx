@@ -10,6 +10,7 @@ import { MobilePhoneField, mobileFieldError } from "@/components/auth/MobilePhon
 import { authService } from "@/services/auth";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/lib/api/client";
+import { DEMO_SERVICE_PROVIDER } from "@/constants/demoAccounts";
 
 type Step = "phone" | "otp";
 
@@ -18,11 +19,13 @@ type Props = {
   onClose: () => void;
 };
 
+const SHOW_DEMO_LOGIN = process.env.NODE_ENV !== "production";
+
 export function ServiceProviderLoginModal({ open, onClose }: Props) {
   const router = useRouter();
   const { loginServiceProviderWithMobile } = useAuth();
   const [step, setStep] = useState<Step>("phone");
-  const [countryCode, setCountryCode] = useState("91");
+  const countryCode = "91";
   const [mobileNumber, setMobileNumber] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [resendIn, setResendIn] = useState(0);
@@ -158,13 +161,41 @@ export function ServiceProviderLoginModal({ open, onClose }: Props) {
         {success ? <Alert variant="success" title="Code sent" description={success} /> : null}
 
         {step === "phone" ? (
-          <MobilePhoneField
-            countryCode={countryCode}
-            mobileNumber={mobileNumber}
-            onCountryChange={setCountryCode}
-            onMobileChange={setMobileNumber}
-            disabled={busy}
-          />
+          <div className="space-y-3">
+            <MobilePhoneField
+              mobileNumber={mobileNumber}
+              onMobileChange={setMobileNumber}
+              disabled={busy}
+            />
+            {SHOW_DEMO_LOGIN ? (
+              <div className="rounded-2xl bg-sand/35 px-3.5 py-3 text-[11px] font-semibold text-charcoal/60">
+                <span className="text-[10px] font-extrabold tracking-[0.14em] text-indigo uppercase">
+                  Demo credentials
+                </span>
+                <p className="mt-1.5 text-[10px] font-medium leading-snug text-charcoal/45">
+                  {DEMO_SERVICE_PROVIDER.firmName} — fills mobile only. OTP appears in
+                  dev mode after Send OTP. Seed with{" "}
+                  <code className="rounded bg-white/70 px-1 py-0.5 text-[9px] font-mono">
+                    pnpm seed:service-provider-demo
+                  </code>
+                  .
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setMobileNumber(DEMO_SERVICE_PROVIDER.mobileNumber);
+                    setError(null);
+                    setSuccess(null);
+                  }}
+                  className="mt-2 w-full cursor-pointer rounded-xl bg-white/90 px-2 py-2 text-center text-[11px] font-bold text-charcoal/75 shadow-[var(--shadow-card-inset)] transition-colors hover:bg-white hover:text-indigo disabled:opacity-50"
+                >
+                  Use demo: +{DEMO_SERVICE_PROVIDER.countryCode}{" "}
+                  {DEMO_SERVICE_PROVIDER.mobileNumber}
+                </button>
+              </div>
+            ) : null}
+          </div>
         ) : (
           <div className="space-y-3">
             <p className="text-sm font-semibold text-charcoal/70">
