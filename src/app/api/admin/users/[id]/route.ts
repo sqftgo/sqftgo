@@ -1,11 +1,16 @@
 import { type NextRequest } from "next/server";
 import { authenticateApiRequest, jsonError, jsonOk } from "@/lib/api/auth";
+import {
+  getOrCreateWallet,
+  grantBonus,
+  resetContactUsage,
+} from "@/lib/billing/buyer-contact-credits";
 import { mapAdminUser } from "@/lib/mappers/admin-user";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { hasServiceRoleKey, hasSupabaseEnv } from "@/lib/supabase/env";
 import type { AuthRole, ListerStatus } from "@/types";
-import type { ProfileUpdate } from "@/types/database";
+import type { BuyerContactWalletRow, ProfileUpdate } from "@/types/database";
 
 type PatchBody = {
   name?: string;
@@ -14,6 +19,8 @@ type PatchBody = {
   status?: "active" | "suspended";
   listingStatus?: ListerStatus;
   grantListingSlots?: number;
+  grantContactCredits?: number;
+  resetContactUsage?: boolean;
 };
 
 export async function PATCH(
@@ -40,6 +47,55 @@ export async function PATCH(
     body = (await request.json()) as PatchBody;
   } catch {
     return jsonError("Invalid JSON body");
+  }
+
+  if (
+    typeof body.grantContactCredits === "number" ||
+    body.resetContactUsage === true
+  ) {
+    if (!hasServiceRoleKey()) {
+      return jsonError(
+        "SUPABASE_SERVICE_ROLE_KEY is required to manage contact credits.",
+        503
+      );
+    }
+    const admin = createServiceClient();
+    const { data: target, error: targetError } = await admin
+      .from("profiles")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (targetError || !target) return jsonError("User not found", 404);
+
+    try {
+      if (body.resetContactUsage === true) {
+        await resetContactUsage(admin, id);
+      }
+      if (typeof body.grantContactCredits === "number") {
+        const credits = Math.floor(body.grantContactCredits);
+        if (credits < 1 || credits > 1000) {
+          return jsonError("grantContactCredits must be 1–1000");
+        }
+        await grantBonus(admin, id, credits);
+        await admin.from("buyer_contact_orders").insert({
+          user_id: id,
+          credits_granted: credits,
+          amount_paise: 0,
+          currency: "INR",
+          status: "paid",
+          provider: "admin",
+          paid_at: new Date().toISOString(),
+          notes: { source: "admin_grant" },
+        });
+      }
+      const wallet = await getOrCreateWallet(admin, id);
+      return jsonOk(mapAdminUser(target, wallet as BuyerContactWalletRow));
+    } catch (err) {
+      return jsonError(
+        err instanceof Error ? err.message : "Unable to update contact credits",
+        500
+      );
+    }
   }
 
   if (typeof body.grantListingSlots === "number") {

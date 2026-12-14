@@ -3,9 +3,16 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MapPin } from "lucide-react";
+import {
+  ArrowRight01Icon,
+  Building03Icon,
+  FavouriteIcon,
+  Location01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeIcon } from "@/lib/icons/hugeicon";
 import { Destination } from "../data/destinations";
-import { destinationSlug } from "../logic";
+import { destinationSlug, weddingInventoryCount } from "../logic";
+import { trackDestinationEvent } from "../analytics";
 import { cityCoverImage } from "@/constants/city-images";
 
 interface DestinationCardProps {
@@ -13,6 +20,8 @@ interface DestinationCardProps {
   propertyCount?: number;
   className?: string;
   viewMode?: "grid" | "compact";
+  featured?: boolean;
+  index?: number;
 }
 
 export default function DestinationCard({
@@ -20,139 +29,144 @@ export default function DestinationCard({
   propertyCount = 0,
   className = "",
   viewMode = "grid",
+  featured: _featured = false,
 }: DestinationCardProps) {
   const targetUrl = `/destinations/${destinationSlug(dest.name)}`;
   const cover = cityCoverImage(dest.name, dest.image);
-  const listingLabel = `${propertyCount} ${propertyCount === 1 ? "listing" : "listings"}`;
+  const weddingCount = weddingInventoryCount(dest);
+  const isCompact = viewMode === "compact";
 
-  // Compact Horizontal List Layout
-  if (viewMode === "compact") {
+  const onOpenGuide = () => {
+    trackDestinationEvent("destinations_guide_open", {
+      city: dest.name,
+      region: dest.tag,
+      view: viewMode,
+      listings: propertyCount,
+      wedding_inventory: weddingCount,
+    });
+  };
+
+  if (isCompact) {
     return (
       <Link
         href={targetUrl}
-        className={`group relative flex flex-col md:flex-row items-stretch rounded-3xl overflow-hidden bg-[#0F172A] border border-white/10 shadow-lg hover:shadow-2xl hover:border-amber-400/40 transition-all duration-300 hover:-translate-y-1 ${className}`}
-        aria-label={`Explore ${dest.name}`}
+        onClick={onOpenGuide}
+        aria-label={`Open ${dest.name} city guide`}
+        className={`group flex h-full w-full overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-card-hover)] ${className}`}
       >
-        {/* Fix 3: next/image */}
-        <div className="relative md:w-2/5 h-48 md:h-auto overflow-hidden bg-slate-900 flex-shrink-0">
+        <div className="relative w-[140px] sm:w-[200px] shrink-0 overflow-hidden bg-sand/40">
           <Image
             src={cover}
             alt={dest.name}
             fill
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 brightness-90 saturate-110"
-            sizes="(max-width: 768px) 100vw, 40vw"
+            className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+            sizes="200px"
           />
-          <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-slate-950 via-slate-950/40 to-transparent pointer-events-none" />
-          
-          <div className="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2">
-            <div className="bg-black/60 backdrop-blur-md border border-white/15 text-white text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full flex items-center gap-1 shadow-md">
-              <MapPin className="w-3 h-3 text-amber-400" />
-              <span>{dest.tag}</span>
-            </div>
-            <div className="bg-white/90 text-[#0F172A] text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full shadow-md">
-              {listingLabel}
-            </div>
-          </div>
+          <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-1.25rem)] truncate rounded-lg bg-white/95 px-2 py-1 text-[10px] font-bold text-indigo shadow-sm">
+            {dest.tag}
+          </span>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 p-5 md:p-6 flex flex-col justify-between text-left z-10">
-          <div>
-            <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
-              <div className="flex items-center gap-2.5">
-                <h3 className="text-2xl font-serif font-black text-white tracking-tight">
-                  {dest.name}
-                </h3>
-              </div>
-            </div>
-
-            <p className="text-[10px] text-amber-200/90 font-bold uppercase tracking-wider mb-2">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-5 text-left">
+          <div className="min-w-0">
+            <h3 className="font-serif text-xl font-black tracking-tight text-charcoal group-hover:text-indigo transition-colors truncate">
+              {dest.name}
+            </h3>
+            <p className="mt-0.5 text-[12px] font-semibold text-charcoal/45 truncate">
               {dest.title}
             </p>
-
-            <p className="text-xs text-white/70 font-normal leading-relaxed line-clamp-2 mb-4">
-              {dest.desc}
+            <p className="mt-2 flex items-center gap-1.5 text-[13px] font-medium text-charcoal/55">
+              <HugeIcon icon={Location01Icon} size={14} className="text-terracotta" />
+              <span className="truncate">{dest.vibe}</span>
             </p>
           </div>
 
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="flex-1 flex items-center justify-between h-11 px-4 rounded-xl bg-white group-hover:bg-amber-50 text-[#0F172A] font-extrabold text-xs tracking-wider uppercase transition-all shadow-md group-hover:shadow-amber-500/10">
-                <span>Explore Destination</span>
-                <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform text-[#0F172A]" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-semibold text-charcoal/55">
+            <span className="inline-flex items-center gap-1">
+              <HugeIcon icon={Building03Icon} size={14} className="text-indigo" />
+              {propertyCount} {propertyCount === 1 ? "listing" : "listings"}
+            </span>
+            {weddingCount > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <HugeIcon icon={FavouriteIcon} size={14} className="text-terracotta" />
+                {weddingCount} wedding {weddingCount === 1 ? "spot" : "spots"}
               </span>
-            </div>
+            ) : null}
           </div>
         </div>
       </Link>
     );
   }
 
-  // Standard Grid View Layout
   return (
-    <Link
-      href={targetUrl}
-      className={`group relative flex flex-col rounded-3xl overflow-hidden bg-[#0F172A] border border-white/10 shadow-xl hover:shadow-2xl hover:border-amber-400/40 transition-all duration-500 hover:-translate-y-2 min-h-[460px] ${className}`}
-      aria-label={`Explore ${dest.name} — ${listingLabel}`}
+    <article
+      className={`group flex h-full w-full flex-col overflow-hidden rounded-3xl bg-white shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-card-hover)] ${className}`}
     >
-      {/* Fix 3: next/image — Cover Photo with Sunset luxury filter grading */}
-      <div className="absolute inset-0 z-0 bg-[#0F172A] overflow-hidden">
+      <Link
+        href={targetUrl}
+        onClick={onOpenGuide}
+        aria-label={`Open ${dest.name} city guide`}
+        className="relative block aspect-[16/10] shrink-0 overflow-hidden bg-sand/50"
+      >
         <Image
           src={cover}
           alt={dest.name}
           fill
-          className="object-cover transition-transform duration-700 ease-out group-hover:scale-105 brightness-[85%] saturate-[115%]"
+          className="object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
         />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-charcoal/55 to-transparent"
+        />
+        <span className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-indigo shadow-sm">
+          {dest.tag}
+        </span>
+      </Link>
 
-        {/* Multi-layered Vignette Dark Gradients */}
-        <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black/85 via-black/40 to-transparent pointer-events-none" />
-        <div className="absolute inset-x-0 bottom-0 h-4/5 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent pointer-events-none" />
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5 text-left">
+        <h3 className="font-serif text-[18px] font-black leading-snug tracking-tight text-charcoal line-clamp-1 group-hover:text-indigo transition-colors">
+          {dest.name}
+        </h3>
+        <p className="mt-1 text-[12px] font-semibold text-charcoal/45 line-clamp-1">
+          {dest.title}
+        </p>
+        <p className="mt-2 flex min-h-[1.25rem] items-center gap-1.5 text-[13px] font-medium text-charcoal/55">
+          <HugeIcon icon={Location01Icon} size={14} className="text-terracotta" />
+          <span className="truncate">{dest.vibe}</span>
+        </p>
+        <p className="mt-2 min-h-[2.5rem] line-clamp-2 text-[13px] leading-relaxed text-charcoal/60">
+          {dest.desc}
+        </p>
 
-      {/* Top Badges Header */}
-      <div className="relative z-10 p-4 flex items-center justify-between gap-2">
-        {/* Left Badge: Region Tag */}
-        <div className="bg-black/60 backdrop-blur-md border border-white/20 text-white text-[9px] font-black uppercase tracking-widest h-7 flex items-center gap-1.5 px-3 rounded-full shadow-md">
-          <MapPin className="w-3.5 h-3.5 text-amber-400" />
-          <span>{dest.tag}</span>
-        </div>
-
-        <div className="bg-white/90 text-[#0F172A] text-[9px] font-black uppercase tracking-widest h-7 flex items-center px-3 rounded-full shadow-md">
-          {listingLabel}
-        </div>
-      </div>
-
-      {/* Bottom Content Area */}
-      <div className="relative z-10 flex flex-col justify-end mt-auto p-6 text-left">
-        <div className="flex flex-col gap-2">
-
-          {/* City Name Header */}
-          <div className="flex items-center justify-between gap-3 w-full">
-            <h3 className="text-3xl sm:text-4xl font-serif font-black text-white leading-none tracking-tight drop-shadow-lg group-hover:text-amber-100 transition-colors">
-              {dest.name}
-            </h3>
-          </div>
-
-          {/* Subtitle */}
-          <p className="text-[10px] text-amber-200/90 font-extrabold uppercase tracking-[0.15em]">
-            {dest.title}
-          </p>
-
-          {/* 2-Line Description */}
-          <p className="text-xs text-white/80 font-normal leading-relaxed my-1 line-clamp-2">
-            {dest.desc}
-          </p>          {/* Stats, badges, and top areas removed */}
-
-          <div className="mt-3 flex items-center gap-2 w-full">
-            <span className="flex-1 flex items-center justify-between h-12 px-4 rounded-xl bg-white group-hover:bg-amber-50 text-[#0F172A] font-black text-xs tracking-wider uppercase transition-all duration-300 shadow-md group-hover:shadow-xl group-hover:shadow-amber-900/20">
-              <span>Explore {dest.name}</span>
-              <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1.5 transition-transform duration-300 text-[#0F172A]" />
+        <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-sand bg-cream/50 px-2 py-3">
+          <div className="flex min-w-0 flex-col items-center gap-1 text-center px-0.5">
+            <HugeIcon icon={Building03Icon} size={14} className="text-indigo" />
+            <span className="text-[10px] font-medium text-charcoal/45">Listings</span>
+            <span className="w-full text-[12px] font-bold tabular-nums text-charcoal truncate">
+              {propertyCount}
             </span>
           </div>
+          <div className="flex min-w-0 flex-col items-center gap-1 text-center border-l border-sand px-0.5">
+            <HugeIcon icon={FavouriteIcon} size={14} className="text-indigo" />
+            <span className="text-[10px] font-medium text-charcoal/45">Wedding</span>
+            <span className="w-full text-[12px] font-bold tabular-nums text-charcoal truncate">
+              {weddingCount}
+            </span>
+          </div>
+        </div>
 
+        <div className="mt-auto pt-4">
+          <Link
+            href={targetUrl}
+            onClick={onOpenGuide}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo text-[13px] font-bold text-white transition-colors hover:bg-indigo-hover active:scale-[0.99]"
+          >
+            Open city guide
+            <HugeIcon icon={ArrowRight01Icon} size={16} />
+          </Link>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

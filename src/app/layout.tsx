@@ -7,14 +7,9 @@ import {
 } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
-import "@fortawesome/fontawesome-svg-core/styles.css";
-import { config } from "@fortawesome/fontawesome-svg-core";
 import { AppProviders } from "@/providers/AppProviders";
 import Navbar from "@/components/shared/Navbar";
 import MainWrapper from "@/components/shared/MainWrapper";
-
-// Prevent Font Awesome from dynamically adding its CSS since we imported it above
-config.autoAddCss = false;
 import Footer from "@/components/shared/Footer";
 import DepthBackground from "@/components/shared/DepthBackground";
 import PostPropertyButton from "@/features/properties/components/PostPropertyButton";

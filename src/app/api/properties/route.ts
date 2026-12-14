@@ -16,7 +16,7 @@ import {
   zodErrorMessage,
 } from "@/lib/validation/property";
 import type { PropertyRow } from "@/types/database";
-import { hasNearbyLandmarks, NEARBY_REQUIRED_MESSAGE } from "@/lib/user-listings";
+import { listingPublishAccuracyErrors } from "@/lib/property-listing-accuracy";
 import { LISTING_QUOTA_CODE, loadDealerListingQuota } from "@/lib/dealer-listing-quota";
 
 export async function GET(request: NextRequest) {
@@ -180,8 +180,11 @@ export async function POST(request: NextRequest) {
 
   // Enforce platform listing policy (admins bypass).
   if (!isAdmin) {
-    if (status !== "Draft" && !hasNearbyLandmarks(input)) {
-      return jsonError(NEARBY_REQUIRED_MESSAGE, 400);
+    if (status !== "Draft") {
+      const accuracyErrors = listingPublishAccuracyErrors(input);
+      if (accuracyErrors.length > 0) {
+        return jsonError(accuracyErrors[0], 400);
+      }
     }
 
     const { data: settings } = await admin
@@ -256,6 +259,11 @@ export async function POST(request: NextRequest) {
     state,
     country,
     locality: input.locality,
+    formattedAddress: input.formattedAddress,
+    placeId: input.placeId,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    pinAdjusted: input.pinAdjusted,
     nearbyHospital: input.nearbyHospital,
     nearbySchool: input.nearbySchool,
     nearbyTransportation: input.nearbyTransportation,

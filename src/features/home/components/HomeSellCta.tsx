@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/lib/icons/lucide";
 import { motion } from "framer-motion";
 
 export function HomeSellCta() {
@@ -14,7 +14,7 @@ export function HomeSellCta() {
           initial={{ opacity: 0, scale: 0.98 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
-          className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-terracotta to-orange-600 text-white p-8 md:p-12 shadow-2xl lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 gap-8 border-2 border-white/10 group"
+          className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-terracotta to-terracotta-hover text-white p-8 md:p-12 shadow-2xl lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 gap-8 border-2 border-white/10 group"
         >
           {/* Subtle Back Decor */}
           <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-white/5 rounded-full blur-[80px] pointer-events-none" />
@@ -48,7 +48,7 @@ export function HomeSellCta() {
           <div className="hidden lg:flex lg:col-span-5 justify-center items-center relative z-10 min-h-[380px]">
             <div className="relative w-[300px] h-[360px]">
               {/* Peach Background Card (Tilted) */}
-              <div className="absolute inset-0 bg-[#ffd6cc] rounded-[32px] shadow-2xl transform -rotate-6 group-hover:rotate-0 transition-all duration-500" />
+              <div className="absolute inset-0 bg-terracotta-soft rounded-[32px] shadow-2xl transform -rotate-6 group-hover:rotate-0 transition-all duration-500" />
               
               {/* Offset Tilted White Outline Border */}
               <div className="absolute inset-0 border-2 border-white/80 rounded-[32px] transform rotate-3 group-hover:rotate-0 transition-all duration-500 pointer-events-none" />

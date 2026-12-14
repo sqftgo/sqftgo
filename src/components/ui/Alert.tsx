@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X } from "@/lib/icons/lucide";
 import { cn } from "@/lib/cn";
 
 export type AlertVariant = "success" | "warning" | "danger" | "info";

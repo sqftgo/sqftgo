@@ -15,12 +15,20 @@ export default function EditMyListingPage() {
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
-  const { userEmail, userProfile, updateProperty, addLog } = useApp();
+  const { userEmail, userProfile, updateProperty, addLog, sessionReady, isLoggedIn } = useApp();
   const [prop, setProp] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
 
   useEffect(() => {
+    if (!sessionReady) return;
+    if (!isLoggedIn) {
+      setLoading(false);
+      setAccessDenied(true);
+      setProp(null);
+      return;
+    }
+
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -43,10 +51,21 @@ export default function EditMyListingPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, userProfile?.id, userEmail]);
+  }, [id, userProfile?.id, userEmail, sessionReady, isLoggedIn]);
 
-  if (loading) {
+  if (!sessionReady || loading) {
     return <GlobalLoading label="Loading property…" />;
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 gap-4">
+        <p className="text-charcoal/50 font-bold text-sm">Sign in to edit this listing.</p>
+        <Link href={`/login?next=/my-listings/${id}/edit`}>
+          <Button>Sign in</Button>
+        </Link>
+      </div>
+    );
   }
 
   if (accessDenied || !prop) {
@@ -68,7 +87,13 @@ export default function EditMyListingPage() {
       description: data.description,
       city: data.city,
       state: data.state,
+      country: data.country,
       locality: data.locality,
+      formattedAddress: data.formattedAddress,
+      placeId: data.placeId,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      pinAdjusted: data.pinAdjusted,
       nearbyHospital: data.nearbyHospital,
       nearbySchool: data.nearbySchool,
       nearbyTransportation: data.nearbyTransportation,
@@ -79,12 +104,14 @@ export default function EditMyListingPage() {
       yearBuilt: data.yearBuilt,
       furnished: data.furnished,
       price: data.price || prop.price,
+      priceBreakdown: data.priceBreakdown ?? undefined,
       status: data.status,
       amenities: data.amenities,
       images: data.images,
       seoTitle: data.seoTitle,
       seoDescription: data.seoDescription,
       reraId: data.reraId,
+      reraApproved: data.reraApproved,
     });
     addLog({
       action: "Property Updated",

@@ -6,8 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { servicePlatformService } from "@/services";
+import { ROUTES } from "@/constants/routes";
+import { ClientPortalHeader } from "@/components/shared/ClientPortalHeader";
 import type { ServiceBooking } from "@/types";
-import { Alert, Badge, Button, Panel } from "@/components/ui";
+import { Alert, Badge, Button, EmptyState, Panel } from "@/components/ui";
+import { Wrench } from "@/lib/icons/lucide";
 
 export default function MyServiceBookingsPage() {
   const router = useRouter();
@@ -19,7 +22,7 @@ export default function MyServiceBookingsPage() {
   useEffect(() => {
     if (!sessionReady) return;
     if (!isLoggedIn) {
-      router.push(`/login?next=${encodeURIComponent("/my-service-bookings")}`);
+      router.push(`/login?next=${encodeURIComponent(ROUTES.myServiceBookings)}`);
       return;
     }
     void (async () => {
@@ -44,33 +47,59 @@ export default function MyServiceBookingsPage() {
     }
   };
 
-  return (
-    <div className="container mx-auto px-4 md:px-6 max-w-3xl pb-24 pt-10 space-y-6">
-      <div>
-        <h1 className="font-serif font-black text-3xl text-indigo">Service bookings</h1>
-        <p className="text-sm text-charcoal/60 font-semibold mt-1">
-          Requests you sent to city service partners.
-        </p>
+  if (!sessionReady || (isLoggedIn && loading && items.length === 0 && !error)) {
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center px-4">
+        <p className="text-sm font-semibold text-charcoal/50">Loading bookings…</p>
       </div>
+    );
+  }
 
-      {error ? <Alert variant="danger" title="Error" description={error} /> : null}
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-8 md:py-10 space-y-6">
+      <ClientPortalHeader
+        title="Service Bookings"
+        description="Requests you sent to city service partners."
+        actions={
+          <Link href={ROUTES.services}>
+            <Button variant="outline" size="sm">
+              Browse services
+            </Button>
+          </Link>
+        }
+      />
+
+      {error ? (
+        <Alert variant="danger" title="Error" description={error} onDismiss={() => setError(null)} />
+      ) : null}
+
       {loading ? (
         <p className="text-sm font-semibold text-charcoal/50">Loading…</p>
       ) : items.length === 0 ? (
-        <Panel className="p-8 text-center space-y-3">
-          <p className="text-sm font-semibold text-charcoal/60">No service bookings yet.</p>
-          <Link href="/services" className="text-sm font-bold text-terracotta">
-            Browse services
-          </Link>
+        <Panel rounded="3xl" padding="lg">
+          <EmptyState
+            title="No service bookings yet"
+            description="Browse the services directory and request a partner when you need help."
+            icon={<Wrench className="w-8 h-8 text-indigo/40" />}
+          >
+            <Link href={ROUTES.services}>
+              <Button variant="secondary">Browse services</Button>
+            </Link>
+          </EmptyState>
         </Panel>
       ) : (
         <div className="space-y-3">
           {items.map((b) => (
-            <Panel key={b.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+            <Panel
+              key={b.id}
+              rounded="2xl"
+              padding="md"
+              className="bg-white/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
                 <Link
                   href={`/services/${b.directoryProfileId}`}
-                  className="font-serif font-black text-lg text-indigo hover:text-terracotta"
+                  className="font-serif font-black text-lg text-charcoal hover:text-indigo"
                 >
                   {b.firmName ?? "Service partner"}
                 </Link>
@@ -79,7 +108,7 @@ export default function MyServiceBookingsPage() {
                   {new Date(b.preferredAt).toLocaleString()}
                 </p>
                 {b.message ? (
-                  <p className="text-sm text-charcoal/70 mt-2">{b.message}</p>
+                  <p className="text-sm text-charcoal/70 mt-2 font-medium">{b.message}</p>
                 ) : null}
                 <Badge className="mt-2" tone="info">
                   {b.status}
