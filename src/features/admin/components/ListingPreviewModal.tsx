@@ -38,7 +38,7 @@ import {
   X,
   XCircle,
   ZoomIn,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 
 export interface ListingPreviewModalProps {
