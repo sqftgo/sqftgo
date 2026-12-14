@@ -10,7 +10,7 @@ import {
   Phone,
   Mail,
   MoreVertical,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion } from "framer-motion";
 import { useApp } from "@/context/AppContext";
 import { inquiryService, messageService } from "@/services";
@@ -129,32 +129,38 @@ export function DealerInquiriesPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-col gap-3 rounded-[1.35rem] border border-indigo/10 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs font-semibold text-charcoal/50">
+          {allInquiries.length === 0
+            ? "Buyer inquiries on your listings show up here."
+            : `${allInquiries.length} open inquir${allInquiries.length === 1 ? "y" : "ies"}`}
+        </p>
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Search inquiries..."
+          placeholder="Search by name or listing…"
           accent="indigo"
           containerClassName="w-full sm:w-64 flex-none min-w-0"
         />
       </div>
 
       {allInquiries.length === 0 ? (
-        <div className="bg-white/80 border border-indigo/10 rounded-3xl p-16 text-center shadow-sm">
-          <MessageSquare className="w-12 h-12 text-indigo/20 mx-auto mb-4" />
-          <p className="text-charcoal/50 font-semibold text-sm">
-            No inquiries yet. They will appear here when buyers contact you.
+        <div className="rounded-[1.75rem] border border-dashed border-indigo/15 bg-cream/40 px-6 py-16 text-center">
+          <MessageSquare className="mx-auto mb-4 h-10 w-10 text-indigo/25" />
+          <p className="text-sm font-bold text-charcoal/60">No inquiries yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-xs font-semibold text-charcoal/40">
+            When buyers contact you from a property page, their leads appear in this lane.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-3">
           {allInquiries.map((inq, i) => (
             <motion.div
               key={inq.id ?? `${inq.propertyId}-${inq.email}-${inq.date}-${i}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="bg-white/80 border border-indigo/10 rounded-3xl p-5 shadow-sm hover:shadow-md transition-shadow relative flex flex-col md:flex-row gap-5 items-start md:items-center justify-between"
+              transition={{ delay: Math.min(i * 0.04, 0.24) }}
+              className="relative flex flex-col items-start justify-between gap-4 rounded-[1.35rem] border border-indigo/10 bg-white p-4 shadow-sm transition-shadow hover:shadow-md md:flex-row md:items-center md:gap-5 md:p-5"
             >
               <div className="flex gap-4 items-start md:items-center flex-1 min-w-0">
                 <div className="relative shrink-0">
