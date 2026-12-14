@@ -87,7 +87,11 @@ export interface AuthRepository {
   }): Promise<PaginatedResult<AdminUser>>;
   updateUser(
     id: string,
-    updates: Partial<AdminUser> & { grantListingSlots?: number }
+    updates: Partial<AdminUser> & {
+      grantListingSlots?: number;
+      grantContactCredits?: number;
+      resetContactUsage?: boolean;
+    }
   ): Promise<AdminUser>;
 }
 
@@ -397,6 +401,8 @@ export const authApi: AuthRepository = {
         status: updates.status,
         listingStatus: updates.listingStatus,
         grantListingSlots: updates.grantListingSlots,
+        grantContactCredits: updates.grantContactCredits,
+        resetContactUsage: updates.resetContactUsage,
       }),
     });
   },

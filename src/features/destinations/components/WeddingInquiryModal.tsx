@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Calendar, Users, Send, CheckCircle2, Phone, Sparkles, Loader2, AlertCircle } from "lucide-react";
+import { X, Calendar, Users, Send, CheckCircle2, Phone, Sparkles, Loader2, AlertCircle } from "@/lib/icons/lucide";
 import { WeddingVenue, WeddingProperty } from "../data/destinations";
 import { useApp } from "@/context/AppContext";
 import { handleClientError } from "@/lib/errors/handle-client-error";

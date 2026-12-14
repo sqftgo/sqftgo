@@ -3,17 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Mail, Phone, MapPin, Clock, ArrowRight } from "lucide-react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faFacebookF,
-  faInstagram,
-  faYoutube,
-  faWhatsapp,
-} from "@fortawesome/free-brands-svg-icons";
+import { Mail, Phone, MapPin, Clock, ArrowRight } from "@/lib/icons/lucide";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { usePublicPlatformSettings } from "@/hooks/usePublicPlatformSettings";
-import { companyWhatsappUrl } from "@/lib/contact/company-whatsapp";
 
 
 export const Footer: React.FC = () => {
@@ -27,39 +19,12 @@ export const Footer: React.FC = () => {
     pathname === "/login" || pathname === "/signup" || pathname === "/register" ||
     pathname === "/forgot-password" || pathname === "/update-password" || pathname === "/dealer/register" ||
     pathname === "/admin/login" ||
-    pathname.startsWith("/dealer/dashboard") || pathname.startsWith("/admin");
-
-  const socials = [
-    { name: "Instagram", icon: faInstagram, href: "https://instagram.com/sqftgo" },
-    { name: "Facebook", icon: faFacebookF, href: "https://facebook.com/sqftgo" },
-    { name: "YouTube", icon: faYoutube, href: "https://youtube.com/sqftgo" },
-    { name: "WhatsApp", icon: faWhatsapp, href: companyWhatsappUrl("Hi SqftGo", supportPhone) },
-  ];
-
-  const socialRow = (align: "start" | "center" = "center") => (
-    <div className={`flex items-center gap-3 ${align === "center" ? "justify-center" : "justify-start"}`}>
-      {socials.map((social) => (
-        <a
-          key={social.name}
-          href={social.href}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={social.name}
-          className="w-9 h-9 rounded-full border border-terracotta/20 text-terracotta hover:border-terracotta hover:bg-terracotta/5 flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95"
-        >
-          <FontAwesomeIcon icon={social.icon} className="w-4 h-4" />
-        </a>
-      ))}
-    </div>
-  );
+    pathname.startsWith("/dealer/dashboard") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/services/manage");
 
   if (hideFullFooter) {
-    return (
-      <div className="border-t border-sand bg-white py-4 px-6 flex flex-col items-center gap-2">
-        {socialRow("center")}
-        <p className="text-[10px] font-bold text-charcoal/40">SqftGo</p>
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -159,9 +124,6 @@ export const Footer: React.FC = () => {
             <p className="text-charcoal/70 text-xs font-semibold leading-relaxed max-w-sm">
               Serving the luxury heritage real estate needs in Bharat. Curating boutique residential, commercial, and agricultural properties across Bharat&apos;s historic locations.
             </p>
-
-            {/* Social Icons Inline */}
-            <div className="mt-2">{socialRow("start")}</div>
           </div>
 
           {/* Column 2: Discover Links (span 2) */}

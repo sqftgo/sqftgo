@@ -10,6 +10,7 @@ import {
   projectStatusUiSchema,
   zodErrorMessage,
 } from "@/lib/validation/project";
+import { projectPublishAccuracyErrors } from "@/lib/project-listing-accuracy";
 import type { ProjectRow } from "@/types/database";
 
 function parseListParams(searchParams: URLSearchParams) {
@@ -147,8 +148,11 @@ export async function POST(request: NextRequest) {
     featured = false;
   }
 
-  if (status === "Pending Review" && (!input.images || input.images.length < 1)) {
-    return jsonError("At least one image is required before submitting for review", 400);
+  if (status !== "Draft") {
+    const accuracyErrors = projectPublishAccuracyErrors(input);
+    if (accuracyErrors.length > 0) {
+      return jsonError(accuracyErrors[0], 400);
+    }
   }
 
   const admin = createServiceClient();

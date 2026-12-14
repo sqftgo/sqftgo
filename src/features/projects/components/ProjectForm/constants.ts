@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   FileText,
   Layers,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 
 export const PROJECT_CREATE_STEPS = [
   { title: "Basic Info", desc: "Name, role & stage", icon: Building2 },

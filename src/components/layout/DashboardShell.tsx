@@ -3,10 +3,11 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ExternalLink, LogOut, Menu, X, type LucideIcon } from "lucide-react";
+import { ExternalLink, LogOut, Menu, X, type LucideIcon } from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/cn";
 import { PageLoader, SearchInput, Avatar } from "@/components/ui";
+import { DASHBOARD_GUTTER_X } from "@/components/layout/DashboardPage";
 
 export interface DashboardNavItem {
   href: string;
@@ -30,6 +31,8 @@ export interface DashboardShellProps {
   profileName: string;
   profileEmail: string;
   profileInitial?: string;
+  /** Broker/dealer logo or avatar URL shown in the sidebar profile block. */
+  profileImageUrl?: string | null;
   navSections: DashboardNavSection[];
   getBadgeCount?: (badge?: string) => number;
   publicSiteHref?: string;
@@ -50,24 +53,30 @@ function navItemHref(item: DashboardNavItem): string {
   return `${item.href}?${new URLSearchParams(item.query).toString()}`;
 }
 
-function NavUpdateDot({ active }: { active: boolean }) {
+function NavBadge({
+  count,
+  active,
+  accent,
+}: {
+  count: number;
+  active: boolean;
+  accent: "terracotta" | "indigo";
+}) {
+  if (count <= 0) return null;
+  const label = count > 99 ? "99+" : String(count);
   return (
     <span
-      className="relative flex h-2 w-2 shrink-0"
-      aria-hidden
+      className={cn(
+        "min-w-[1.25rem] rounded-full px-1.5 py-0.5 text-center text-[9px] font-black tabular-nums",
+        active
+          ? "bg-white/20 text-white"
+          : accent === "terracotta"
+            ? "bg-terracotta/12 text-terracotta"
+            : "bg-indigo/10 text-indigo"
+      )}
+      aria-label={`${count} updates`}
     >
-      <span
-        className={cn(
-          "absolute inline-flex h-full w-full animate-ping rounded-full opacity-70",
-          active ? "bg-white" : "bg-terracotta"
-        )}
-      />
-      <span
-        className={cn(
-          "relative inline-flex h-2 w-2 rounded-full",
-          active ? "bg-white" : "bg-terracotta"
-        )}
-      />
+      {label}
     </span>
   );
 }
@@ -77,6 +86,7 @@ interface SidebarContentProps {
   portalLabel: string;
   profileName: string;
   profileEmail: string;
+  profileImageUrl?: string | null;
   accent: "terracotta" | "indigo";
   navSections: DashboardNavSection[];
   isActive: (item: DashboardNavItem) => boolean;
@@ -97,6 +107,7 @@ function SidebarContent({
   portalLabel,
   profileName,
   profileEmail,
+  profileImageUrl,
   accent,
   navSections,
   isActive,
@@ -111,75 +122,103 @@ function SidebarContent({
   idleHover,
   iconIdle,
 }: SidebarContentProps) {
+  const sectionLabel =
+    accent === "terracotta" ? "text-terracotta/50" : "text-indigo/40";
+  const brandChip =
+    accent === "terracotta" ? "bg-terracotta" : "bg-indigo";
+
   return (
-    <div className="flex flex-col h-full bg-sand/40 text-charcoal select-none">
-      <div className="px-6 py-5 border-b border-indigo/5 shrink-0 bg-white/40">
+    <div className="flex h-full select-none flex-col bg-sand/40 text-charcoal">
+      <div className="shrink-0 border-b border-indigo/5 bg-white/50 px-5 py-4">
         <Link href="/" className="flex items-center gap-2.5">
-          {brandIcon && (
-            <div className="w-8 h-8 bg-terracotta rounded-lg flex items-center justify-center shadow-sm">
+          {brandIcon ? (
+            <div
+              className={cn(
+                "flex h-8 w-8 items-center justify-center rounded-lg shadow-sm",
+                brandChip
+              )}
+            >
               {brandIcon}
             </div>
-          )}
-          <div className="flex flex-col">
-            <span className="font-logo text-sm text-indigo leading-none">SqftGo</span>
-            <span className="text-[8px] text-terracotta font-black uppercase tracking-wider mt-0.5">
+          ) : null}
+          <div className="flex min-w-0 flex-col">
+            <span className="font-logo text-sm leading-none text-indigo">SqftGo</span>
+            <span
+              className={cn(
+                "mt-0.5 text-[8px] font-black uppercase tracking-wider",
+                accent === "terracotta" ? "text-terracotta" : "text-indigo/70"
+              )}
+            >
               {portalLabel}
             </span>
           </div>
         </Link>
       </div>
 
-      <div className="px-6 py-5 border-b border-indigo/5 shrink-0 bg-white/20">
+      <div className="shrink-0 border-b border-indigo/5 bg-white/25 px-5 py-4">
         <div className="flex items-center gap-3">
           <Avatar
             name={profileName}
+            src={profileImageUrl}
             size="md"
             shape="rounded"
             tone={accent === "terracotta" ? "terracotta" : "indigo"}
-            className="shadow-sm bg-white"
+            className="bg-white shadow-sm"
           />
           <div className="min-w-0">
-            <p className="text-charcoal font-bold text-xs truncate leading-tight">{profileName}</p>
-            <p className="text-charcoal/40 text-[10px] font-semibold truncate mt-0.5">{profileEmail}</p>
+            <p className="truncate text-xs font-bold leading-tight text-charcoal">
+              {profileName}
+            </p>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-charcoal/40">
+              {profileEmail}
+            </p>
           </div>
         </div>
       </div>
 
-      <nav className="flex-1 px-4 py-4 overflow-y-auto no-scrollbar space-y-4" aria-label={`${portalLabel} navigation`}>
+      <nav
+        className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 py-4"
+        aria-label={`${portalLabel} navigation`}
+      >
         {navSections.map((section) => (
           <div key={section.title} className="space-y-1">
-            <p className="text-[9px] font-black text-indigo/40 uppercase tracking-widest pl-3 mb-1.5">
+            <p
+              className={cn(
+                "mb-1.5 pl-3 text-[9px] font-black uppercase tracking-widest",
+                sectionLabel
+              )}
+            >
               {section.title}
             </p>
             {section.items.map((item) => {
               const Icon = item.icon;
               const match = isActive(item);
-              const hasUpdate = (getBadgeCount?.(item.badge) ?? 0) > 0;
+              const badgeCount = getBadgeCount?.(item.badge) ?? 0;
               const href = navItemHref(item);
               return (
                 <Link
-                  key={item.label}
+                  key={`${item.href}-${item.label}`}
                   href={href}
                   onClick={() => {
                     onNavClick(href);
                     setSidebarOpen(false);
                   }}
                   className={cn(
-                    "flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all duration-200 group",
+                    "group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all duration-200",
                     match ? activeClasses : idleHover
                   )}
                   aria-current={match ? "page" : undefined}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <Icon
                       className={cn(
-                        "w-4 h-4 shrink-0 transition-colors",
+                        "h-4 w-4 shrink-0 transition-colors",
                         match ? "text-white" : iconIdle
                       )}
                     />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </div>
-                  {hasUpdate ? <NavUpdateDot active={match} /> : null}
+                  <NavBadge count={badgeCount} active={match} accent={accent} />
                 </Link>
               );
             })}
@@ -187,28 +226,28 @@ function SidebarContent({
         ))}
       </nav>
 
-      <div className="p-4 border-t border-indigo/5 bg-white/40 space-y-1 shrink-0">
+      <div className="shrink-0 space-y-1 border-t border-indigo/5 bg-white/45 p-3">
         {showPublicSiteLink ? (
           <Link
             href={publicSiteHref}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
-              "flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-all",
+              "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold transition-all",
               idleHover
             )}
           >
-            <ExternalLink className={cn("w-4 h-4", iconIdle)} />
+            <ExternalLink className={cn("h-4 w-4", iconIdle)} />
             <span>{publicSiteLabel}</span>
           </Link>
         ) : null}
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:text-rose-500 hover:bg-rose-500/5 transition-all cursor-pointer text-left"
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-rose-600 transition-all hover:bg-rose-500/5 hover:text-rose-500"
         >
-          <LogOut className="w-4 h-4" />
-          <span>Log Out</span>
+          <LogOut className="h-4 w-4" />
+          <span>Log out</span>
         </button>
       </div>
     </div>
@@ -222,6 +261,7 @@ function DashboardShellInner({
   brandIcon,
   profileName,
   profileEmail,
+  profileImageUrl,
   navSections,
   getBadgeCount,
   publicSiteHref = "/",
@@ -297,6 +337,7 @@ function DashboardShellInner({
     portalLabel,
     profileName,
     profileEmail,
+    profileImageUrl,
     accent,
     navSections,
     isActive,
@@ -354,26 +395,34 @@ function DashboardShellInner({
       </AnimatePresence>
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {hideTopBar ? (
-          <button
-            type="button"
-            aria-label="Open menu"
-            onClick={() => setSidebarOpen(true)}
-            className="lg:hidden fixed top-4 left-4 z-30 p-2.5 bg-white/90 backdrop-blur-md border border-indigo/10 shadow-sm hover:bg-indigo/5 rounded-xl text-indigo transition-colors cursor-pointer"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        ) : (
-          <header className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-indigo/5 z-30 px-6 py-4 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="Open menu"
-                onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2 hover:bg-indigo/5 rounded-xl text-indigo transition-colors cursor-pointer"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex shrink-0 items-center justify-between gap-3 border-b border-indigo/5 bg-white/80 py-3 backdrop-blur-md sm:py-3.5",
+            DASHBOARD_GUTTER_X
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              aria-label="Open menu"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-xl p-2 text-indigo transition-colors hover:bg-indigo/5 lg:hidden cursor-pointer"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            {hideTopBar ? (
+              <div className="min-w-0">
+                <p className="truncate font-logo text-sm leading-none text-indigo lg:hidden">
+                  SqftGo
+                </p>
+                <p className="mt-0.5 truncate text-[9px] font-black uppercase tracking-wider text-terracotta lg:hidden">
+                  {portalLabel}
+                </p>
+                <p className="hidden text-[10px] font-black uppercase tracking-[0.18em] text-charcoal/40 lg:block">
+                  {portalLabel}
+                </p>
+              </div>
+            ) : (
               <SearchInput
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
@@ -381,12 +430,19 @@ function DashboardShellInner({
                 containerClassName="hidden sm:block flex-none min-w-0 w-56"
                 className="py-2"
               />
-            </div>
-            {topBarExtra}
-          </header>
-        )}
+            )}
+          </div>
+          {topBarExtra ? <div className="shrink-0">{topBarExtra}</div> : null}
+        </header>
 
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">{children}</main>
+        <main
+          className={cn(
+            "flex-1 overflow-y-auto py-5 sm:py-6 lg:py-8",
+            DASHBOARD_GUTTER_X
+          )}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

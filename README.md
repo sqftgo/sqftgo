@@ -75,7 +75,7 @@ The platform provides three distinct experiences:
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) |
 | **Backend** | [Supabase](https://supabase.com/) (Auth, Postgres, RLS) |
 | **Animations** | [Framer Motion](https://www.framer.com/motion/) |
-| **Icons** | [Lucide React](https://lucide.dev/), [Font Awesome 7](https://fontawesome.com/) |
+| **Icons** | [Hugeicons](https://hugeicons.com/) |
 | **Fonts** | [Geist](https://vercel.com/font) (via `next/font`) |
 | **Package Manager** | [pnpm](https://pnpm.io/) |
 
@@ -129,6 +129,7 @@ Then set in `.env.local`:
 - A **single admin** is seeded locally as `admin@sqftgo.com` / `sqftgo26`. These credentials are **not shown** on the login page; use them only when you need `/admin`.
 - On a hosted Supabase project, create that one admin in the Auth dashboard, then set `profiles.role = 'admin'` for that user (only one admin row is allowed).
 - Demo autocomplete on login is limited to client (`user@sqftgo.com`) and broker (`broker@sqftgo.com`).
+- Service provider demo (after `pnpm seed:demo-users` + `pnpm seed:service-provider-demo`): OTP login at `/services/login` with `+91 9876501234` (`service@sqftgo.com` / `sqftgo26`).
 - `/admin/*` and `/dealer/dashboard/*` are protected by Next.js middleware using the Supabase session + profile role.
 
 ### Web auth API (this repo)

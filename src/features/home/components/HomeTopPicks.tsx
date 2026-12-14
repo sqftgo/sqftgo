@@ -3,8 +3,10 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { PropertyCard } from "@/features/properties/components/PropertyCard";
-import { Compass, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/lib/icons/lucide";
 import { scrollContainer } from "../lib/scrollContainer";
+import { HOME_CARD_RAIL } from "../lib/cardRail";
+import { CarouselEdgeFade } from "./CarouselEdgeFade";
 
 const PLOT_TYPES = new Set(["Industrial Plot", "Agricultural Land"]);
 
@@ -33,13 +35,12 @@ export function HomeTopPicks() {
     <section className="relative py-20 px-6 max-w-7xl mx-auto w-full">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-1.5 text-terracotta font-black text-xs uppercase tracking-wider">
-            <Compass className="w-4 h-4 animate-spin-slow" />
-            <span>Handpicked Real Estate</span>
-          </div>
           <h2 className="text-2xl sm:text-3xl font-serif font-black text-charcoal tracking-tight">
-            SQFTGO&apos;s Top Picks
+            SqftGo&apos;s top picks
           </h2>
+          <p className="text-charcoal/55 text-sm font-medium">
+            Handpicked homes, rentals, and land across the catalog.
+          </p>
         </div>
 
         <div className="flex items-center flex-wrap gap-4">
@@ -95,16 +96,18 @@ export function HomeTopPicks() {
           No active listings in this category yet.
         </div>
       ) : (
-        <div
-          ref={topPicksScrollRef}
-          className="flex overflow-x-auto gap-6 pb-6 pt-2 no-scrollbar snap-x snap-mandatory scroll-smooth items-stretch"
-        >
-          {displayTopPicks.map((property) => (
-            <div key={property.id} className="w-[300px] sm:w-[360px] flex-shrink-0 snap-start">
-              <PropertyCard property={property} />
-            </div>
-          ))}
-        </div>
+        <CarouselEdgeFade fadeColor="var(--brand-cream)">
+          <div
+            ref={topPicksScrollRef}
+            className="flex overflow-x-auto gap-5 pb-4 no-scrollbar snap-x snap-mandatory scroll-smooth items-stretch"
+          >
+            {displayTopPicks.map((property) => (
+              <div key={property.id} className={HOME_CARD_RAIL}>
+                <PropertyCard property={property} />
+              </div>
+            ))}
+          </div>
+        </CarouselEdgeFade>
       )}
     </section>
   );

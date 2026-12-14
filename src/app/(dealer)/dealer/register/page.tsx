@@ -12,7 +12,7 @@ import {
 } from "@/components/auth/MobilePhoneField";
 import { OtpCodeInput } from "@/components/auth/OtpCodeInput";
 import Link from "next/link";
-import { Building2, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { Building2, CheckCircle2, Eye, EyeOff } from "@/lib/icons/lucide";
 import { countryDigits, nationalDigits } from "@/lib/auth/phone";
 
 export default function DealerRegisterPage() {
@@ -27,7 +27,7 @@ export default function DealerRegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [successHint, setSuccessHint] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
-  const [countryCode, setCountryCode] = useState("91");
+  const countryCode = "91";
   const [otpCode, setOtpCode] = useState("");
   const [resendIn, setResendIn] = useState(0);
   const [debugCode, setDebugCode] = useState<string | null>(null);
@@ -245,11 +245,9 @@ export default function DealerRegisterPage() {
                   className="bg-white/5 border border-white/10 focus:border-indigo/50 text-white placeholder-white/20 text-sm font-semibold px-4 py-3 rounded-xl focus:outline-none"
                 />
               </div>
-              <div className="auth-dealer-phone [&_label]:text-[10px] [&_label]:font-black [&_label]:text-white/50 [&_label]:uppercase [&_label]:tracking-wider [&_input]:bg-white/5 [&_input]:border-white/10 [&_input]:text-white [&_input]:placeholder-white/20 [&_select]:bg-white/5 [&_select]:border-white/10 [&_select]:text-white [&_svg]:text-white/30">
+              <div className="auth-dealer-phone [&_label]:text-[10px] [&_label]:font-black [&_label]:text-white/50 [&_label]:uppercase [&_label]:tracking-wider [&_input]:bg-white/5 [&_input]:border-white/10 [&_input]:text-white [&_input]:placeholder-white/20 [&_span]:text-white/55 [&_svg]:text-white/30">
                 <MobilePhoneField
-                  countryCode={countryCode}
                   mobileNumber={form.phone}
-                  onCountryChange={setCountryCode}
                   onMobileChange={(v) => set("phone", v)}
                   disabled={submitting}
                   label="WhatsApp / Mobile"
