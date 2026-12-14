@@ -6,9 +6,10 @@
 create extension if not exists pgcrypto with schema extensions;
 
 -- Fixed UUIDs for reproducible local seeds
--- admin: a0000000-0000-4000-8000-000000000001
--- broker: a0000000-0000-4000-8000-000000000002
--- user:   a0000000-0000-4000-8000-000000000003
+-- admin:   a0000000-0000-4000-8000-000000000001
+-- broker:  a0000000-0000-4000-8000-000000000002
+-- user:    a0000000-0000-4000-8000-000000000003
+-- service: a0000000-0000-4000-8000-000000000004
 
 create or replace function public.seed_auth_user(
   p_id uuid,
@@ -108,6 +109,13 @@ select public.seed_auth_user(
   'Arjun Sharma'
 );
 
+select public.seed_auth_user(
+  'a0000000-0000-4000-8000-000000000004'::uuid,
+  'service@sqftgo.com',
+  'sqftgo26',
+  'Meera Patel'
+);
+
 -- Promote the single seeded admin (trigger always inserts role=user)
 update public.profiles
 set
@@ -124,5 +132,78 @@ where id = 'a0000000-0000-4000-8000-000000000002'::uuid;
 update public.profiles
 set name = 'Arjun Sharma'
 where id = 'a0000000-0000-4000-8000-000000000003'::uuid;
+
+-- Service provider: role stays user; mobile OTP unlocks /services/login
+update public.profiles
+set
+  name = 'Meera Patel',
+  phone = '9876501234',
+  country_code = '91',
+  mobile_verified = true,
+  mobile_verified_at = now()
+where id = 'a0000000-0000-4000-8000-000000000004'::uuid;
+
+-- Demo service directory profile (Interior Decorator — not a dealer category)
+insert into public.directory_profiles (
+  user_id,
+  firm_name,
+  owner_name,
+  category,
+  city,
+  address,
+  email,
+  website,
+  mobile,
+  description,
+  intro,
+  experience,
+  specialties,
+  services_offered,
+  team_size,
+  verification_status,
+  listing_active,
+  slug,
+  service_type_id
+)
+select
+  'a0000000-0000-4000-8000-000000000004'::uuid,
+  'Heritage Interiors Studio',
+  'Meera Patel',
+  'Interior Decorator',
+  'Udaipur',
+  'Saheliyon Ki Bari Road, Udaipur',
+  'service@sqftgo.com',
+  'https://sqftgo.com',
+  '+91 9876501234',
+  '[demo-seed] Boutique interior studio for heritage homes and lake-facing apartments.',
+  'Thoughtful interiors for Udaipur homes — from mood boards to turnkey fit-outs.',
+  '9 years',
+  array['Heritage restoration', 'Modular kitchens', 'Lighting design'],
+  array['Full-home interiors', 'Kitchen remodel', 'Consultation'],
+  4,
+  'verified',
+  true,
+  'heritage-interiors-studio-demo',
+  st.id
+from public.service_types st
+where st.name = 'Interior Decorator'
+on conflict (user_id) do nothing;
+
+-- If the unique slug path already exists from a prior seed, ensure the row is linked.
+update public.directory_profiles
+set
+  user_id = 'a0000000-0000-4000-8000-000000000004'::uuid,
+  firm_name = 'Heritage Interiors Studio',
+  owner_name = 'Meera Patel',
+  category = 'Interior Decorator',
+  email = 'service@sqftgo.com',
+  mobile = '+91 9876501234',
+  verification_status = 'verified',
+  listing_active = true
+where slug = 'heritage-interiors-studio-demo'
+   or (
+     email = 'service@sqftgo.com'
+     and user_id is distinct from 'a0000000-0000-4000-8000-000000000004'::uuid
+   );
 
 drop function public.seed_auth_user(uuid, text, text, text);
