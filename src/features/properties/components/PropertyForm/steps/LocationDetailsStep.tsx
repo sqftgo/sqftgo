@@ -4,7 +4,9 @@ import { FURNISHING_OPTIONS } from "@/constants";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { FormField, TextInput } from "@/components/ui/FormField";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { PropertyLocationFields } from "@/features/maps";
 import { useActiveCities } from "@/hooks/useActiveCities";
+import { isResidentialPropertyType } from "@/lib/property-listing-accuracy";
 import { labelClassName, selectBtnClass } from "../constants";
 import type { FormState, SetFormField } from "../types";
 
@@ -16,12 +18,22 @@ type LocationDetailsStepProps = {
 export function LocationDetailsStep({ form, set }: LocationDetailsStepProps) {
   const { cityOptionsWithoutAll, findLocation, locationsReady } = useActiveCities();
 
+  const latitude = form.latitude !== "" ? Number(form.latitude) : null;
+  const longitude = form.longitude !== "" ? Number(form.longitude) : null;
+  const residential = isResidentialPropertyType(form.type);
+  const pinReady =
+    latitude != null &&
+    Number.isFinite(latitude) &&
+    longitude != null &&
+    Number.isFinite(longitude);
+
   return (
     <div className="space-y-6">
       <div className="text-left">
         <h2 className="text-lg font-serif font-black text-indigo">Location & Details</h2>
         <p className="text-charcoal/50 text-[11px] font-semibold mt-1">
-          Provide the physical address, dimensions, and specifications.
+          City, locality, map pin, nearby landmarks, and specs feed the Property Profile map and
+          quick facts — pin accuracy is required before publish.
         </p>
       </div>
 
@@ -55,6 +67,40 @@ export function LocationDetailsStep({ form, set }: LocationDetailsStepProps) {
           </FormField>
         </div>
 
+        <div className="space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-widest text-indigo/60">
+            Map pin {pinReady ? "· ready" : "· required for publish"}
+          </p>
+          <PropertyLocationFields
+            address={form.formattedAddress || form.locality}
+            cityBias={form.city}
+            latitude={Number.isFinite(latitude) ? latitude : null}
+            longitude={Number.isFinite(longitude) ? longitude : null}
+            onAddressChange={(address) => set("formattedAddress", address)}
+            onGeoChange={(geo) => {
+              set("formattedAddress", geo.formattedAddress);
+              set("latitude", geo.latitude != null ? String(geo.latitude) : "");
+              set("longitude", geo.longitude != null ? String(geo.longitude) : "");
+              set("placeId", geo.placeId || "");
+              set("pinAdjusted", geo.pinAdjusted);
+              if (geo.locality && !form.locality.trim()) {
+                set("locality", geo.locality);
+              }
+              if (geo.city) {
+                const match = findLocation(geo.city);
+                if (match) set("city", match.city);
+              }
+              if (geo.state) set("state", geo.state);
+              if (geo.country) set("country", geo.country);
+            }}
+          />
+          {!pinReady ? (
+            <p className="text-[10px] font-semibold text-terracotta">
+              Search an address or drag the pin so the Property Profile map matches the real site.
+            </p>
+          ) : null}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <FormField label="State">
             <TextInput
@@ -64,7 +110,7 @@ export function LocationDetailsStep({ form, set }: LocationDetailsStepProps) {
             />
           </FormField>
 
-          <FormField label="Area (sq.ft.)" required>
+          <FormField label="Area (sq.ft.)" required hint="Shown in profile quick facts and /sq.ft. rate.">
             <TextInput
               type="number"
               value={form.size}
@@ -114,13 +160,14 @@ export function LocationDetailsStep({ form, set }: LocationDetailsStepProps) {
 
         <div>
           <label className="text-[10px] font-black text-indigo/60 uppercase tracking-widest block mb-3">
-            Specification Details
+            Specification details
+            {residential ? " (BHK & bathrooms required for this type)" : ""}
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-sand/10 border border-indigo/5 p-4 rounded-2xl">
             {(
               [
-                ["bhk", "BHK", "3"],
-                ["bathrooms", "Bathrooms", "2"],
+                ["bhk", residential ? "BHK *" : "BHK", "3"],
+                ["bathrooms", residential ? "Bathrooms *" : "Bathrooms", "2"],
                 ["parking", "Parking", "2"],
                 ["yearBuilt", "Year Built", "2020"],
               ] as const
