@@ -11,7 +11,7 @@ import {
   Sparkles,
   Truck,
   type LucideIcon,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { tryGetCatalogIcon } from "@/lib/icons/catalog-icons";
 
 const KEYWORD_ICONS: [RegExp, LucideIcon][] = [
@@ -27,7 +27,7 @@ const KEYWORD_ICONS: [RegExp, LucideIcon][] = [
   [/inspect|valuat/i, FileCheck2],
 ];
 
-/** Resolve a Lucide icon from a stored icon name, emoji legacy value, or service name. */
+/** Resolve an icon from a stored icon name, emoji legacy value, or service name. */
 export function serviceIconFor(nameOrIcon?: string | null): LucideIcon {
   const fromCatalog = tryGetCatalogIcon(nameOrIcon);
   if (fromCatalog) return fromCatalog;

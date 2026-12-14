@@ -5,16 +5,18 @@ import { handleClientError } from "@/lib/errors/handle-client-error";
 import { kycService } from "@/services";
 import type { DealerKycRecord } from "@/types";
 import {
-  DashboardPageHeader,
   Alert,
-  Panel,
   Badge,
   Button,
   ConfirmDialog,
-  TextArea,
+  EmptyState,
   FormField,
+  GlobalLoading,
+  TextArea,
 } from "@/components/ui";
+import { FileCheck, Shield } from "@/lib/icons/lucide";
 
+/** Embeddable KYC review queue (used on Admin Dealers). */
 export function AdminKycQueue() {
   const [items, setItems] = useState<DealerKycRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,35 +69,50 @@ export function AdminKycQueue() {
     }
   };
 
-  return (
-    <div className="p-6 md:p-8 bg-[#faf8f5] min-h-screen text-charcoal w-full space-y-6">
-      <DashboardPageHeader
-        title="Dealer KYC reviews"
-        description="Private submissions from dealer_kyc. Approve grants broker access + verified badge; reject marks the directory badge rejected."
-      />
+  if (loading) {
+    return <GlobalLoading label="Loading KYC queue…" />;
+  }
 
-      {error ? <Alert variant="danger" title="Error" description={error} /> : null}
-      {loading ? (
-        <Alert variant="info" title="Loading" description="Fetching pending KYC…" />
+  return (
+    <div className="space-y-4 text-charcoal">
+      {error ? (
+        <Alert
+          variant="danger"
+          title="Error"
+          description={error}
+          onDismiss={() => setError(null)}
+        />
       ) : null}
 
-      {items.length === 0 && !loading ? (
-        <Panel padding="lg" rounded="3xl">
-          <p className="text-sm font-semibold text-charcoal/55">No pending KYC submissions.</p>
-        </Panel>
+      {items.length === 0 ? (
+        <EmptyState
+          title="No pending KYC"
+          description="Dealer document submissions awaiting review will appear here."
+          icon={<FileCheck className="h-8 w-8 text-terracotta/40" />}
+        />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {items.map((row) => (
-            <Panel key={row.id} padding="lg" rounded="3xl" className="space-y-3">
+            <article
+              key={row.id}
+              className="rounded-[1.35rem] border border-indigo/10 bg-white p-5 shadow-sm"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-serif font-black text-charcoal">
-                    {row.userName || "Dealer"}{" "}
-                    <span className="text-charcoal/45 font-sans text-xs font-semibold">
-                      {row.userEmail}
-                    </span>
-                  </p>
-                  <p className="text-[11px] text-charcoal/50 font-semibold mt-1">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-terracotta/10 text-terracotta">
+                      <Shield className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="font-serif text-base font-black text-charcoal">
+                        {row.userName || "Dealer"}
+                      </p>
+                      <p className="text-[11px] font-semibold text-charcoal/45">
+                        {row.userEmail}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11px] font-semibold text-charcoal/45">
                     Submitted{" "}
                     {row.submittedAt ? new Date(row.submittedAt).toLocaleString() : "—"}
                   </p>
@@ -104,18 +121,22 @@ export function AdminKycQueue() {
                   {row.status}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-semibold">
+
+              <div className="mt-4 grid grid-cols-1 gap-2 rounded-2xl bg-sand/35 px-3.5 py-3 text-xs font-semibold text-charcoal/65 sm:grid-cols-3">
                 <p>PAN: {row.panNumber || "—"}</p>
                 <p>Aadhaar last4: {row.aadhaarLast4 || "—"}</p>
                 <p>Docs: {row.documents.length}</p>
               </div>
+
               {row.dealerNotes ? (
-                <p className="text-xs text-charcoal/60">{row.dealerNotes}</p>
+                <p className="mt-3 text-xs font-semibold text-charcoal/55">{row.dealerNotes}</p>
               ) : null}
-              <div className="flex gap-2">
+
+              <div className="mt-4 flex flex-wrap gap-2">
                 <Button
                   type="button"
                   size="sm"
+                  variant="secondary"
                   onClick={() => {
                     setPending(row);
                     setAction("approve");
@@ -135,7 +156,7 @@ export function AdminKycQueue() {
                   Reject
                 </Button>
               </div>
-            </Panel>
+            </article>
           ))}
         </div>
       )}

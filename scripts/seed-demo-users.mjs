@@ -41,6 +41,15 @@ const DEMO_USERS = [
     name: "Arjun Sharma",
     role: "user",
   },
+  // Service providers keep role=user; portal login is mobile OTP against a directory profile.
+  {
+    email: "service@sqftgo.com",
+    password: "sqftgo26",
+    name: "Meera Patel",
+    role: "user",
+    phone: "9876501234",
+    countryCode: "91",
+  },
 ];
 
 async function findUserByEmail(admin, email) {
@@ -97,15 +106,24 @@ async function ensureUser(admin, account) {
     );
   }
 
-  if (profile.role !== account.role || profile.name !== account.name) {
-    const { error } = await admin
-      .from("profiles")
-      .update({ role: account.role, name: account.name })
-      .eq("id", userId);
+  const profilePatch = {};
+  if (profile.role !== account.role) profilePatch.role = account.role;
+  if (profile.name !== account.name) profilePatch.name = account.name;
+
+  if (account.phone) {
+    profilePatch.phone = account.phone;
+    profilePatch.country_code = account.countryCode || "91";
+    profilePatch.mobile_verified = true;
+    profilePatch.mobile_verified_at = new Date().toISOString();
+  }
+
+  if (Object.keys(profilePatch).length > 0) {
+    const { error } = await admin.from("profiles").update(profilePatch).eq("id", userId);
     if (error) {
       throw new Error(`profile update(${account.email}): ${error.message}`);
     }
-    console.log(`  role → ${account.role}`);
+    if (profilePatch.role) console.log(`  role → ${account.role}`);
+    if (account.phone) console.log(`  mobile → +${account.countryCode || "91"} ${account.phone}`);
   }
 }
 
@@ -131,7 +149,9 @@ async function main() {
   console.log("Done. Demo logins:");
   console.log("  user@sqftgo.com / sqftgo26");
   console.log("  broker@sqftgo.com / sqftgo26");
+  console.log("  service@sqftgo.com / sqftgo26  (mobile OTP: +91 9876501234)");
   console.log("  admin@sqftgo.com / sqftgo26 (not shown on login UI)");
+  console.log("Then run: pnpm seed:service-provider-demo");
 }
 
 main().catch((err) => {

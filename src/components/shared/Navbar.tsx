@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
-import { MapPin, Plus, ChevronDown, User, Users, LogOut, Home, Search, MessageSquare, Briefcase, Heart } from "lucide-react";
+import { MapPin, Plus, ChevronDown, User, Users, LogOut, Home, Search, MessageSquare, Briefcase, Heart } from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 import { CitySelectorDropdown, Avatar } from "@/components/ui";
 import { BrandLogo } from "@/components/shared/BrandLogo";
@@ -32,7 +32,10 @@ export const Navbar: React.FC = () => {
   const [showCityDropdown, setShowCityDropdown] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
 
-  const isDashboardRoute = pathname.startsWith("/dealer/") || pathname.startsWith("/admin");
+  const isDashboardRoute =
+    pathname.startsWith("/dealer/") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/services/manage");
   const isAuthPage = pathname === "/login" || pathname === "/signup" || pathname === "/register" || pathname === "/forgot-password" || pathname === "/update-password" || pathname === "/dealer/register" || pathname === "/admin/login" || isDashboardRoute;
   const isPropertyDetailPage = pathname.startsWith("/property/");
 
@@ -198,7 +201,7 @@ export const Navbar: React.FC = () => {
                       name={displayName || "U"}
                       src={userProfile?.avatar || null}
                       size="xs"
-                      shape="square"
+                      shape="rounded"
                       tone="indigo"
                       className="w-5 h-5 text-[10px] bg-indigo text-white border-0"
                     />

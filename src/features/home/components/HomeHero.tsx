@@ -4,18 +4,20 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { CustomSelect } from "@/components/ui";
-import {
-  Compass,
-  MapPin,
-  ArrowRight,
-  Home as HomeIcon,
-} from "lucide-react";
+import { ArrowRight, Search } from "@/lib/icons/lucide";
 import {
   PROPERTY_TYPES,
   BUDGET_OPTIONS_BUY,
   BUDGET_OPTIONS_RENT,
 } from "../data/constants";
 import { useActiveCities } from "@/hooks/useActiveCities";
+
+const HERO_TABS = [
+  { key: "buy", label: "BUY" },
+  { key: "rent", label: "RENT" },
+  { key: "plots", label: "PLOTS" },
+  { key: "commercial", label: "COMMERCIAL" },
+] as const;
 
 export function HomeHero() {
   const router = useRouter();
@@ -45,15 +47,16 @@ export function HomeHero() {
     if (heroTab === "rent") {
       params.set("purpose", "rent");
     } else {
+      // buy / plots / commercial all search the for-sale inventory
       params.set("purpose", "buy");
     }
 
-    if (heroTab === "plots") {
+    if (searchType !== "any") {
+      params.set("type", searchType);
+    } else if (heroTab === "plots") {
       params.set("type", "Industrial Plot");
     } else if (heroTab === "commercial") {
       params.set("type", "Commercial Space");
-    } else if (searchType !== "any") {
-      params.set("type", searchType);
     }
 
     if (searchLocality) params.set("locality", searchLocality);
@@ -64,44 +67,40 @@ export function HomeHero() {
 
   return (
     <>
-      {/* 1. HERO SECTION WITH INTEGRATED SEARCH BANNER */}
-      <section className="relative pt-2 pb-12 text-charcoal overflow-hidden z-10 px-4 md:px-6 bg-[#faf8f5]">
-        <div className="max-w-7xl mx-auto w-full relative rounded-[36px] bg-[#0c1b33] min-h-[480px] md:min-h-[520px] flex items-center justify-center p-6 sm:p-8 shadow-xl border border-white/5">
-          {/* Background Image Wrapper with Rounded Clip */}
+      <section className="relative w-full pt-2 pb-12 text-charcoal overflow-x-hidden z-10 px-4 md:px-6 bg-[#faf8f5]">
+        <div className="max-w-7xl mx-auto w-full relative rounded-[36px] bg-[#0c1b33] min-h-[480px] md:min-h-[540px] flex items-end justify-center p-5 sm:p-8 pb-8 sm:pb-10 shadow-xl border border-white/5 overflow-visible">
           <div className="absolute inset-0 overflow-hidden rounded-[36px] select-none pointer-events-none">
             <img
               src="/indian_heritage_hero_bg.png"
               alt="Luxury Bharat Heritage Lake Palace Background"
               className="w-full h-full object-cover object-center"
             />
-            {/* Dark overlay for readability */}
-            <div className="absolute inset-0 bg-gradient-to-b from-[#09152b]/65 via-[#09152b]/55 to-[#09152b]/75" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#09152b]/55 via-[#09152b]/45 to-[#09152b]/80" />
           </div>
 
-          <div className="w-full relative z-20 flex flex-col items-center justify-center text-center gap-5 py-4">
-            <div className="flex flex-col items-center gap-2">
-              <h1 className="text-4xl sm:text-5xl md:text-6xl font-sans font-black tracking-tight leading-tight text-white max-w-3xl text-center">
+          <div className="w-full relative z-20 flex flex-col items-center gap-8 md:gap-10">
+            {/* Headline — top of hero */}
+            <div className="flex flex-col items-center gap-2 text-center pt-10 md:pt-14">
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-black tracking-tight leading-tight text-white max-w-3xl">
                 <span className="text-terracotta">believe</span> in finding it
               </h1>
-
-              <p className="text-white/80 text-sm sm:text-base md:text-lg font-medium max-w-2xl leading-relaxed mt-1 text-center">
+              <p className="text-white/80 text-sm sm:text-base md:text-lg font-medium max-w-2xl leading-relaxed">
                 {"with Bharat's largest choice of luxury & heritage homes"}
               </p>
             </div>
 
-            {/* Floating Search Card — Matching Reference Layout */}
-            <div className="w-full max-w-3xl relative z-20">
-              <form onSubmit={handleHeroSearch} className="bg-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.12)] border border-slate-100/80 transition-all duration-300">
-
-                {/* Tab Row */}
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-6 sm:px-8 pt-5 pb-3">
-                  {([
-                    { key: "buy", label: "BUY" },
-                    { key: "rent", label: "RENT" },
-                    { key: "plots", label: "PLOTS" },
-                    { key: "commercial", label: "COMMERCIAL" }
-                  ] as const).map((tab) => (
-                    <button suppressHydrationWarning
+            {/* Search — horizontal bar layout (CTA on the right) */}
+            <form
+              onSubmit={handleHeroSearch}
+              className="w-full max-w-5xl relative z-20"
+            >
+              {/* Tabs sit above the bar */}
+              <div className="flex items-center gap-1 sm:gap-2 px-1 mb-3 overflow-x-auto scrollbar-none">
+                {HERO_TABS.map((tab) => {
+                  const active = heroTab === tab.key;
+                  return (
+                    <button
+                      suppressHydrationWarning
                       key={tab.key}
                       type="button"
                       onClick={() => {
@@ -109,98 +108,111 @@ export function HomeHero() {
                         setSearchType("any");
                         setSearchBudget("any");
                       }}
-                      className={`text-xs sm:text-sm font-bold uppercase tracking-wider px-4 py-2 rounded-full transition-all duration-200 cursor-pointer ${heroTab === tab.key
-                        ? "bg-indigo text-white shadow-md shadow-indigo/15 scale-[1.02]"
-                        : "text-charcoal/50 hover:text-charcoal hover:bg-charcoal/5"
-                        }`}
+                      className={`shrink-0 text-xs sm:text-sm font-bold uppercase tracking-[0.1em] px-4 py-2 rounded-full transition-colors duration-200 cursor-pointer border-none ${
+                        active
+                          ? "bg-white text-indigo shadow-md"
+                          : "bg-white/10 text-white/75 hover:bg-white/20 hover:text-white backdrop-blur-sm"
+                      }`}
                     >
                       {tab.label}
                     </button>
-                  ))}
+                  );
+                })}
+              </div>
+
+              {/* Single white strip: fields + CTA side-by-side on desktop */}
+              <div className="bg-white rounded-2xl md:rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.22)] overflow-visible">
+                <div className="flex flex-col md:flex-row md:items-stretch">
+                  {/* Fields */}
+                  <div className="relative z-10 flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 min-w-0">
+                    <div className="flex flex-col justify-center px-5 py-3.5 sm:py-4 border-b sm:border-b-0 sm:border-r border-[#eef1f5]">
+                      <span className="text-[10px] font-bold text-[#9aa5b5] uppercase tracking-[0.12em] mb-1">
+                        Select City
+                      </span>
+                      <CustomSelect
+                        options={cityOptionsWithoutAll}
+                        value={searchCity}
+                        onChange={setSearchCity}
+                        placeholder={locationsReady ? "Select City" : "Loading cities…"}
+                        searchable
+                        buttonClassName="text-sm font-bold text-charcoal py-0 cursor-pointer w-full text-left"
+                        inlineChevron
+                        accent="indigo"
+                      />
+                    </div>
+
+                    <div className="flex flex-col justify-center px-5 py-3.5 sm:py-4 border-b lg:border-b-0 lg:border-r border-[#eef1f5]">
+                      <span className="text-[10px] font-bold text-[#9aa5b5] uppercase tracking-[0.12em] mb-1">
+                        Locality
+                      </span>
+                      <input
+                        suppressHydrationWarning
+                        type="text"
+                        placeholder="Search locality..."
+                        value={searchLocality}
+                        onChange={(e) => setSearchLocality(e.target.value)}
+                        className="text-sm font-bold text-charcoal bg-transparent outline-none placeholder:text-[#b0bac8] placeholder:font-medium w-full py-0 border-none focus:ring-0 p-0"
+                      />
+                    </div>
+
+                    <div className="flex flex-col justify-center px-5 py-3.5 sm:py-4 border-b sm:border-b-0 sm:border-r border-[#eef1f5]">
+                      <span className="text-[10px] font-bold text-[#9aa5b5] uppercase tracking-[0.12em] mb-1">
+                        Type
+                      </span>
+                      <CustomSelect
+                        options={PROPERTY_TYPES}
+                        value={searchType}
+                        onChange={setSearchType}
+                        placeholder="All Types"
+                        buttonClassName="text-sm font-bold text-charcoal py-0 cursor-pointer w-full text-left"
+                        inlineChevron
+                        accent="indigo"
+                      />
+                    </div>
+
+                    <div className="flex flex-col justify-center px-5 py-3.5 sm:py-4 border-b md:border-b-0 border-[#eef1f5]">
+                      <span className="text-[10px] font-bold text-[#9aa5b5] uppercase tracking-[0.12em] mb-1">
+                        Budget Limit
+                      </span>
+                      <CustomSelect
+                        options={heroTab === "rent" ? BUDGET_OPTIONS_RENT : BUDGET_OPTIONS_BUY}
+                        value={searchBudget}
+                        onChange={setSearchBudget}
+                        placeholder="Any Price"
+                        buttonClassName="text-sm font-bold text-charcoal py-0 cursor-pointer w-full text-left"
+                        inlineChevron
+                        accent="indigo"
+                      />
+                    </div>
+                  </div>
+
+                  {/* CTA — right rail on desktop, full width on mobile */}
+                  <div className="p-3 md:p-2 md:pl-0 shrink-0 flex">
+                    <button
+                      suppressHydrationWarning
+                      type="submit"
+                      className="w-full md:w-auto md:min-w-[200px] bg-terracotta hover:bg-terracotta-hover text-white font-extrabold text-xs sm:text-sm uppercase tracking-[0.1em] px-6 py-4 md:py-0 md:rounded-full rounded-xl shadow-[0_8px_24px_rgba(201,91,60,0.35)] hover:shadow-[0_12px_28px_rgba(201,91,60,0.45)] transition-all duration-250 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2 group/btn border-none"
+                    >
+                      <Search className="w-4 h-4 md:hidden" />
+                      <span className="hidden sm:inline">Find Properties</span>
+                      <span className="sm:hidden">Search</span>
+                      <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1 hidden sm:block" />
+                    </button>
+                  </div>
                 </div>
+              </div>
+            </form>
 
-                {/* Divider */}
-                <div className="border-t border-slate-100 mx-6 sm:mx-8" />
-                {/* 4-Column Filter Row */}
-                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0 px-6 sm:px-8 py-5">
-                  
-                  {/* SELECT CITY */}
-                  <div className="flex flex-col justify-center pb-3 mb-3 border-b border-indigo/10 lg:border-b-0 lg:border-r lg:border-indigo/10 lg:pb-0 lg:mb-0 lg:pr-6">
-                    <span className="text-[10px] font-bold text-charcoal/40 uppercase tracking-wider mb-1.5">SELECT CITY</span>
-                    <CustomSelect
-                      options={cityOptionsWithoutAll}
-                      value={searchCity}
-                      onChange={setSearchCity}
-                      placeholder={locationsReady ? "Select City" : "Loading cities…"}
-                      searchable
-                      buttonClassName="text-sm font-bold text-charcoal py-0 cursor-pointer w-full text-left"
-                      inlineChevron
-                    />
-                  </div>
-
-                  {/* LOCALITY */}
-                  <div className="flex flex-col justify-center pb-3 mb-3 border-b border-indigo/10 lg:border-b-0 lg:border-r lg:border-indigo/10 lg:pb-0 lg:mb-0 lg:px-6">
-                    <span className="text-[10px] font-bold text-charcoal/40 uppercase tracking-wider mb-1.5">LOCALITY</span>
-                    <input suppressHydrationWarning
-                      type="text"
-                      placeholder="Search locality..."
-                      value={searchLocality}
-                      onChange={(e) => setSearchLocality(e.target.value)}
-                      className="text-sm font-bold text-charcoal bg-transparent outline-none placeholder:text-charcoal/40 w-full py-0 border-none focus:ring-0 p-0"
-                    />
-                  </div>
-
-                  {/* TYPE */}
-                  <div className="flex flex-col justify-center pb-3 mb-3 border-b border-indigo/10 lg:border-b-0 lg:border-r lg:border-indigo/10 lg:pb-0 lg:mb-0 lg:px-6">
-                    <span className="text-[10px] font-bold text-charcoal/40 uppercase tracking-wider mb-1.5">TYPE</span>
-                    <CustomSelect
-                      options={PROPERTY_TYPES}
-                      value={searchType}
-                      onChange={setSearchType}
-                      placeholder="All Types"
-                      buttonClassName="text-sm font-bold text-charcoal py-0 cursor-pointer w-full text-left"
-                      inlineChevron
-                    />
-                  </div>
-
-                  {/* BUDGET LIMIT */}
-                  <div className="flex flex-col justify-center lg:pl-6">
-                    <span className="text-[10px] font-bold text-charcoal/40 uppercase tracking-wider mb-1.5">BUDGET LIMIT</span>
-                    <CustomSelect
-                      options={heroTab === "rent" ? BUDGET_OPTIONS_RENT : BUDGET_OPTIONS_BUY}
-                      value={searchBudget}
-                      onChange={setSearchBudget}
-                      placeholder="Any Price"
-                      buttonClassName="text-sm font-bold text-charcoal py-0 cursor-pointer w-full text-left"
-                      inlineChevron
-                    />
-                  </div>
-                </div>
-
-                {/* CTA Button */}
-                <div className="px-6 sm:px-8 pb-6 pt-2">
-                  <button suppressHydrationWarning
-                    type="submit"
-                    className="w-full bg-terracotta hover:bg-terracotta-hover text-white font-extrabold text-sm uppercase tracking-wider py-4 rounded-xl shadow-md shadow-terracotta/25 hover:shadow-lg hover:shadow-terracotta/35 transition-all duration-250 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2.5 group/btn border-none"
-                  >
-                    <span>FIND PROPERTIES</span>
-                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1" />
-                  </button>
-                </div>
-
-              </form>
-            </div>
-
-            {/* Professional Trust Stats Counter */}
-            <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-4 mt-4 pt-6 border-t border-white/10 w-full max-w-3xl">
+            {/* Trust stats */}
+            <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3 w-full max-w-4xl">
               {[
                 { value: "1,200+", label: "Verified Listings" },
                 { value: "100%", label: "RERA Certified" },
                 { value: "₹4,200 Cr+", label: "Property Managed" },
-                { value: "24/7", label: "Relocation Help" }
+                { value: "24/7", label: "Relocation Help" },
               ].map((stat, i) => (
-                <div key={i} className="flex flex-col items-center gap-1 min-w-[120px]">
-                  <span className="text-lg sm:text-xl font-serif font-black text-white leading-none">
+                <div key={i} className="flex flex-col items-center gap-1 min-w-[100px]">
+                  <span className="text-base sm:text-lg font-serif font-black text-white leading-none">
                     {stat.value}
                   </span>
                   <span className="text-[8px] font-bold text-white/50 uppercase tracking-widest leading-none">

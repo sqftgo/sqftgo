@@ -15,7 +15,7 @@ import {
   Mail,
   ChevronRight,
   ShieldCheck,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 
 const SECTIONS = [
   { id: "scope", label: "Scope & Use of Platform", icon: FileText, number: "01" },

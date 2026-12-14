@@ -22,6 +22,14 @@ export interface Property {
   state?: string;
   country?: string;
   locality: string;
+  /** Full address shown on the listing form / pin (Places or reverse-geocode). */
+  formattedAddress?: string | null;
+  /** Google Place ID when chosen via Places Autocomplete. */
+  placeId?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** True when the lister dragged the pin away from the Places default. */
+  pinAdjusted?: boolean;
   nearbyHospital?: string;
   nearbySchool?: string;
   nearbyTransportation?: string;

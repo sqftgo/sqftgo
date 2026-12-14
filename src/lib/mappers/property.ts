@@ -46,6 +46,11 @@ export function mapPropertyRow(row: PropertyRow): Property {
     state: row.state ?? undefined,
     country: row.country ?? undefined,
     locality: row.locality,
+    formattedAddress: row.formatted_address ?? null,
+    placeId: row.place_id ?? null,
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
+    pinAdjusted: row.pin_adjusted ?? false,
     nearbyHospital: row.nearby_hospital ?? undefined,
     nearbySchool: row.nearby_school ?? undefined,
     nearbyTransportation: row.nearby_transportation ?? undefined,
@@ -87,6 +92,11 @@ export function mapCreateToInsert(input: {
   state?: string;
   country?: string;
   locality: string;
+  formattedAddress?: string | null;
+  placeId?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  pinAdjusted?: boolean;
   nearbyHospital?: string | null;
   nearbySchool?: string | null;
   nearbyTransportation?: string | null;
@@ -123,6 +133,11 @@ export function mapCreateToInsert(input: {
     state: input.state ?? null,
     country: input.country ?? "India",
     locality: input.locality,
+    formatted_address: input.formattedAddress?.trim() || null,
+    place_id: input.placeId?.trim() || null,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
+    pin_adjusted: input.pinAdjusted ?? false,
     nearby_hospital: input.nearbyHospital?.trim() || null,
     nearby_school: input.nearbySchool?.trim() || null,
     nearby_transportation: input.nearbyTransportation?.trim() || null,
@@ -161,6 +176,15 @@ export function mapUpdateToPatch(updates: Partial<Property>): PropertyUpdate {
   if (updates.state !== undefined) patch.state = updates.state;
   if (updates.country !== undefined) patch.country = updates.country;
   if (updates.locality !== undefined) patch.locality = updates.locality;
+  if (updates.formattedAddress !== undefined) {
+    patch.formatted_address = updates.formattedAddress?.trim() || null;
+  }
+  if (updates.placeId !== undefined) {
+    patch.place_id = updates.placeId?.trim() || null;
+  }
+  if (updates.latitude !== undefined) patch.latitude = updates.latitude;
+  if (updates.longitude !== undefined) patch.longitude = updates.longitude;
+  if (updates.pinAdjusted !== undefined) patch.pin_adjusted = updates.pinAdjusted;
   if (updates.nearbyHospital !== undefined) {
     patch.nearby_hospital = updates.nearbyHospital?.trim() || null;
   }
