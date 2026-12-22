@@ -10,6 +10,11 @@ import type {
 import { Alert, Button, FormField, Panel, TextInput } from "@/components/ui";
 import { Crown } from "@/lib/icons/lucide";
 import { openRazorpayCheckout } from "@/lib/razorpay/checkout";
+import {
+  clearPendingRazorpayCheckout,
+  pendingFromRazorpayHandler,
+  savePendingRazorpayCheckout,
+} from "@/lib/payments/pending-razorpay-checkout";
 import { servicePlatformService } from "@/services";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -82,11 +87,15 @@ export function ServiceWebsitePromotionPanel({ profile }: Props) {
         theme: { color: "#C97B5A" },
         handler: async (response) => {
           try {
+            savePendingRazorpayCheckout(
+              pendingFromRazorpayHandler("website_promo", response),
+            );
             const verified = await servicePlatformService.verifyWebsitePromotionPayment({
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+            clearPendingRazorpayCheckout();
             setPromo(verified.promotion);
             setMessage("Premium Website Promotion activated.");
             const refreshed = await servicePlatformService.getWebsitePromotion();
