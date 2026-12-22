@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RotateCcw, Save, Trash2 } from "@/lib/icons/lucide";
 import {
   DashboardPageHeader,
   Alert,
@@ -10,6 +10,7 @@ import {
   Panel,
   TextInput,
 } from "@/components/ui";
+import { DashboardPage } from "@/components/layout/DashboardPage";
 import {
   DEFAULT_PRICE_RANGES,
   PRICE_RANGE_GROUPS,
@@ -175,10 +176,11 @@ export default function AdminPricingPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <DashboardPage className="space-y-6">
       <DashboardPageHeader
-        title="Pricing Management"
-        description="Manage budget price options shown in listing filter dropdowns (saved to platform settings)"
+        eyebrow="Catalog"
+        title="Pricing"
+        description="Budget Min/Max options for Buy and Rent marketplace filters."
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleReset} disabled={busy || !hydrated}>
@@ -198,13 +200,13 @@ export default function AdminPricingPage() {
         <Alert variant="danger" title={error} onDismiss={() => setError(null)} />
       ) : null}
 
-      <Alert
-        variant="info"
-        title="Listing filter dropdowns"
-        description="These options power the Min/Max budget selects on Buy/Sell and Rent/Lease filters across the marketplace."
-      />
+      <div className="rounded-[1.35rem] border border-indigo/10 bg-white/80 px-4 py-3 shadow-sm">
+        <p className="text-xs font-semibold text-charcoal/50">
+          These options power the Min/Max budget selects on Buy/Sell and Rent/Lease filters.
+        </p>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {PRICE_RANGE_GROUPS.map((group) => {
           const options = config[group.key];
           const values = options.filter((o) => o.value !== "");
@@ -214,7 +216,7 @@ export default function AdminPricingPage() {
               title={group.title}
               description={group.description}
               padding="md"
-              rounded="2xl"
+              rounded="3xl"
               actions={
                 <span className="text-[10px] font-black uppercase tracking-wider text-charcoal/35">
                   {values.length} options
@@ -323,6 +325,6 @@ export default function AdminPricingPage() {
           );
         })}
       </div>
-    </div>
+    </DashboardPage>
   );
 }

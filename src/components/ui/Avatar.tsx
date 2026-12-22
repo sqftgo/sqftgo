@@ -17,8 +17,9 @@ const sizeClasses: Record<AvatarSize, string> = {
 
 const shapeClasses: Record<AvatarShape, string> = {
   circle: "rounded-full",
+  /** Soft rounded square — default for profile images. */
   rounded: "rounded-2xl",
-  square: "rounded-lg",
+  square: "rounded-xl",
 };
 
 const toneClasses: Record<AvatarTone, string> = {
@@ -48,7 +49,7 @@ export function Avatar({
   src,
   size = "md",
   tone = "indigo",
-  shape = "circle",
+  shape = "rounded",
   className,
   alt,
 }: AvatarProps) {

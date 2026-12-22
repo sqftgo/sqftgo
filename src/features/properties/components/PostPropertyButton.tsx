@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus } from "@/lib/icons/lucide";
 import { useApp } from "@/context/AppContext";
 
 /** Floating Post Property CTA for logged-in normal users (replaces Plan Your Dream). */
@@ -11,7 +11,9 @@ export default function PostPropertyButton() {
   const { isLoggedIn, userRole, sessionReady } = useApp();
 
   const isDashboardRoute =
-    pathname.startsWith("/dealer/") || pathname.startsWith("/admin");
+    pathname.startsWith("/dealer/") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/services/manage");
   const isPostProperty = pathname.startsWith("/post-property");
   const show =
     sessionReady &&

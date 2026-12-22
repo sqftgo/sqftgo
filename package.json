@@ -9,9 +9,9 @@
     "safari >= 16.4"
   ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node init && next dev",
+    "build": "node init && next build",
+    "start": "node init && next start",
     "lint": "eslint",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
@@ -19,6 +19,7 @@
     "supabase:status": "supabase status",
     "seed:demo-users": "node scripts/seed-demo-users.mjs",
     "seed:dealer-demo": "node scripts/seed-dealer-demo.mjs",
+    "seed:service-provider-demo": "node scripts/seed-service-provider-demo.mjs",
     "auth:confirm-and-seed": "node scripts/confirm-and-seed-auth.mjs",
     "auth:verify": "node scripts/verify-auth-prod.mjs"
   },
@@ -29,9 +30,9 @@
     ]
   },
   "dependencies": {
-    "@fortawesome/fontawesome-svg-core": "^7.2.0",
-    "@fortawesome/free-brands-svg-icons": "^7.2.0",
-    "@fortawesome/react-fontawesome": "^3.3.1",
+    "@googlemaps/js-api-loader": "^2.1.3",
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/react": "^1.1.11",
     "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.110.8",
     "@tanstack/react-query": "^5.101.4",
@@ -39,7 +40,6 @@
     "@upstash/redis": "^1.38.2",
     "@vercel/analytics": "^1.5.0",
     "framer-motion": "^12.40.0",
-    "lucide-react": "^1.18.0",
     "next": "16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/google.maps": "^3.67.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

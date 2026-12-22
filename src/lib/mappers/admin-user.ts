@@ -1,7 +1,15 @@
 import type { AdminUser } from "@/types";
-import type { ProfileRow } from "@/types/database";
+import type { BuyerContactWalletRow, ProfileRow } from "@/types/database";
 
-export function mapAdminUser(row: ProfileRow): AdminUser {
+export function mapAdminUser(
+  row: ProfileRow,
+  wallet?: BuyerContactWalletRow | null
+): AdminUser {
+  const freeLimit = wallet?.free_limit ?? 3;
+  const bonus = wallet?.bonus_credits ?? 0;
+  const used = wallet?.used_credits ?? 0;
+  const remaining = Math.max(0, freeLimit + bonus - used);
+
   return {
     id: row.id,
     name: row.name,
@@ -13,5 +21,9 @@ export function mapAdminUser(row: ProfileRow): AdminUser {
     listingStatus: row.listing_status,
     listingVerifiedAt: row.listing_verified_at,
     listingSlotsPurchased: row.listing_slots_purchased ?? 0,
+    contactCreditsFreeLimit: freeLimit,
+    contactCreditsBonus: bonus,
+    contactCreditsUsed: used,
+    contactCreditsRemaining: remaining,
   };
 }

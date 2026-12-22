@@ -1,84 +1,78 @@
 "use client";
 
 import React from "react";
-import { Phone } from "lucide-react";
-import { countryDigits, nationalDigits, validateMobile } from "@/lib/auth/phone";
+import { Phone } from "@/lib/icons/lucide";
+import { nationalDigits, validateMobile } from "@/lib/auth/phone";
 
-export const COUNTRY_OPTIONS = [
-  { code: "91", label: "IN +91" },
-  { code: "1", label: "US +1" },
-  { code: "44", label: "UK +44" },
-  { code: "971", label: "AE +971" },
-  { code: "65", label: "SG +65" },
-] as const;
+/** SqftGo mobile auth is India-only. */
+export const DEFAULT_COUNTRY_CODE = "91";
 
 type MobilePhoneFieldProps = {
-  countryCode: string;
   mobileNumber: string;
-  onCountryChange: (code: string) => void;
   onMobileChange: (national: string) => void;
   disabled?: boolean;
   id?: string;
   label?: string;
   className?: string;
+  /** @deprecated Ignored — India (+91) only. Kept for call-site compatibility. */
+  countryCode?: string;
+  /** @deprecated Ignored — India (+91) only. Kept for call-site compatibility. */
+  onCountryChange?: (code: string) => void;
 };
 
 export function MobilePhoneField({
-  countryCode,
   mobileNumber,
-  onCountryChange,
   onMobileChange,
   disabled,
   id = "mobile-number",
   label = "Mobile Number",
   className = "",
 }: MobilePhoneFieldProps) {
-  const cc = countryDigits(countryCode);
-  const national = nationalDigits(cc, mobileNumber);
-  const maxLen = cc === "91" ? 10 : 15;
+  const national = nationalDigits(DEFAULT_COUNTRY_CODE, mobileNumber);
+  const maxLen = 10;
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-slate-500">
+      <label htmlFor={id} className="text-[11px] font-bold tracking-wide text-charcoal/55">
         {label}
       </label>
-      <div className="flex gap-2">
-        <select
-          aria-label="Country code"
-          value={cc}
+      <div className="relative">
+        <span className="pointer-events-none absolute top-1/2 left-3.5 z-10 flex -translate-y-1/2 items-center gap-2 text-sm font-bold text-charcoal/55">
+          <Phone className="h-4 w-4 text-charcoal/35" aria-hidden />
+          <span aria-hidden>+91</span>
+        </span>
+        <input
+          id={id}
+          type="tel"
+          inputMode="numeric"
+          autoComplete="tel-national"
+          required
           disabled={disabled}
-          onChange={(e) => onCountryChange(countryDigits(e.target.value))}
-          className="w-[7.5rem] shrink-0 bg-slate-50 border border-sand rounded-xl py-3 px-2.5 text-charcoal focus:outline-none focus:border-indigo transition-colors cursor-pointer disabled:opacity-50"
-        >
-          {COUNTRY_OPTIONS.map((opt) => (
-            <option key={opt.code} value={opt.code}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <div className="relative flex-1 min-w-0">
-          <input
-            id={id}
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel-national"
-            required
-            disabled={disabled}
-            value={national}
-            maxLength={maxLen}
-            onChange={(e) =>
-              onMobileChange(e.target.value.replace(/\D/g, "").slice(0, maxLen))
-            }
-            placeholder={cc === "91" ? "10-digit mobile" : "Mobile number"}
-            className="w-full bg-slate-50 border border-sand rounded-xl py-3 pl-10 pr-4 focus:outline-none focus:border-indigo text-charcoal placeholder-charcoal/30 transition-colors disabled:opacity-50"
-          />
-          <Phone className="absolute left-3.5 top-3.5 w-4.5 h-4.5 text-charcoal/40 pointer-events-none" />
-        </div>
+          value={national}
+          maxLength={maxLen}
+          aria-describedby={`${id}-country`}
+          onChange={(e) =>
+            onMobileChange(e.target.value.replace(/\D/g, "").slice(0, maxLen))
+          }
+          placeholder="10-digit mobile"
+          className="w-full rounded-xl border border-sand/80 bg-white/80 py-3.5 pr-4 pl-[5.25rem] text-sm font-semibold text-charcoal placeholder:text-charcoal/35 shadow-[var(--shadow-card-inset)] transition-[border-color,box-shadow,background-color] duration-200 focus:border-indigo/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo/15 disabled:opacity-50"
+        />
+        <span id={`${id}-country`} className="sr-only">
+          India country code +91
+        </span>
       </div>
     </div>
   );
 }
 
-export function mobileFieldError(countryCode: string, mobileNumber: string): string | null {
-  return validateMobile(countryDigits(countryCode), nationalDigits(countryCode, mobileNumber));
+export function mobileFieldError(
+  countryCode: string = DEFAULT_COUNTRY_CODE,
+  mobileNumber: string = ""
+): string | null {
+  // Always validate as India — ignore non-91 codes from older callers.
+  void countryCode;
+  return validateMobile(
+    DEFAULT_COUNTRY_CODE,
+    nationalDigits(DEFAULT_COUNTRY_CODE, mobileNumber)
+  );
 }

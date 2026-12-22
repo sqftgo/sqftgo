@@ -87,7 +87,11 @@ export interface AuthRepository {
   }): Promise<PaginatedResult<AdminUser>>;
   updateUser(
     id: string,
-    updates: Partial<AdminUser> & { grantListingSlots?: number }
+    updates: Partial<AdminUser> & {
+      grantListingSlots?: number;
+      grantContactCredits?: number;
+      resetContactUsage?: boolean;
+    }
   ): Promise<AdminUser>;
 }
 
@@ -344,7 +348,11 @@ export const authApi: AuthRepository = {
 
   async getSession() {
     try {
-      return await apiClient<ApiSessionPayload>("/api/auth/me", { method: "GET" });
+      // Anonymous first visits 401 — expected; never toast session probes.
+      return await apiClient<ApiSessionPayload>("/api/auth/me", {
+        method: "GET",
+        toast: false,
+      });
     } catch {
       return null;
     }
@@ -393,6 +401,8 @@ export const authApi: AuthRepository = {
         status: updates.status,
         listingStatus: updates.listingStatus,
         grantListingSlots: updates.grantListingSlots,
+        grantContactCredits: updates.grantContactCredits,
+        resetContactUsage: updates.resetContactUsage,
       }),
     });
   },

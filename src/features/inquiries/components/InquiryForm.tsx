@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import type { Property } from "@/types";
 import { useApp } from "@/context/AppContext";
@@ -13,8 +14,19 @@ import {
   Phone,
   ShieldAlert,
   Sparkles
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
+import { ApiError } from "@/lib/api/client";
+import {
+  BUYER_CONTACT_CREDIT_PACK,
+  formatPlanPrice,
+} from "@/features/billing/plans";
+import { openRazorpayCheckout } from "@/lib/razorpay/checkout";
+import {
+  buyerContactCreditsService,
+  type BuyerContactCreditsSummary,
+} from "@/services";
+import { ROUTES } from "@/constants/routes";
 
 interface InquiryFormProps {
   property: Property;
@@ -37,7 +49,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
   onSuccess,
 }) => {
   const { submitInquiry } = useApp();
-  const { userName, userEmail, userProfile } = useAuth();
+  const { isLoggedIn, userName, userEmail, userProfile, userRole } = useAuth();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -51,6 +63,11 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreeToTrustTerms, setAgreeToTrustTerms] = useState(true);
+  const [credits, setCredits] = useState<BuyerContactCreditsSummary | null>(null);
+  const [buyingCredits, setBuyingCredits] = useState(false);
+
+  const usesCredits = isLoggedIn && userRole === "user";
+  const creditsExhausted = usesCredits && credits !== null && credits.remaining <= 0;
 
   // Autofill user details
   useEffect(() => {
@@ -62,6 +79,24 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
     }));
   }, [userName, userEmail, userProfile]);
 
+  useEffect(() => {
+    if (!usesCredits) {
+      setCredits(null);
+      return;
+    }
+    let cancelled = false;
+    void buyerContactCreditsService
+      .get()
+      .then((summary) => {
+        if (!cancelled) setCredits(summary);
+      })
+      .catch(() => {
+        if (!cancelled) setCredits(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [usesCredits]);
 
   const handleSelectPreset = (preset: typeof QUICK_PRESETS[0]) => {
     setActivePreset(preset.id);
@@ -71,9 +106,63 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
     }));
   };
 
+  const purchaseCredits = async () => {
+    if (buyingCredits) return;
+    setBuyingCredits(true);
+    setError(null);
+    try {
+      const order = await buyerContactCreditsService.createOrder();
+      await openRazorpayCheckout({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "SqftGo",
+        description: order.pack.name,
+        order_id: order.orderId,
+        prefill: {
+          name: userName || formData.name,
+          email: userEmail || formData.email,
+          contact: userProfile?.phone || formData.phone,
+        },
+        notes: { purpose: "buyer_contact_credits" },
+        theme: { color: "#2D375F" },
+        handler: async (response) => {
+          try {
+            const verified = await buyerContactCreditsService.verify({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            setCredits(verified.credits);
+          } catch (err) {
+            setError(
+              err instanceof Error ? err.message : "Payment verification failed"
+            );
+          } finally {
+            setBuyingCredits(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setBuyingCredits(false),
+        },
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start checkout");
+      setBuyingCredits(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreeToTrustTerms || isSubmitting) return;
+    if (!isLoggedIn) {
+      setError("Sign in to contact the owner.");
+      return;
+    }
+    if (creditsExhausted) {
+      setError("You have used all contact credits. Buy 5 more to continue.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -83,10 +172,26 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
         phone: formData.phone.trim(),
         message: formData.message.trim(),
       });
+      if (usesCredits && credits) {
+        setCredits({
+          ...credits,
+          usedCredits: credits.usedCredits + 1,
+          remaining: Math.max(0, credits.remaining - 1),
+        });
+      }
       setIsSuccess(true);
       onSuccess?.();
     } catch (err) {
-      handleClientError(err, { fallback: "Unable to send inquiry. Please try again." });
+      if (err instanceof ApiError && err.code === "CONTACT_CREDITS_EXHAUSTED") {
+        setCredits((prev) => (prev ? { ...prev, remaining: 0 } : prev));
+        setError(
+          "You have used all contact credits. Buy 5 more to keep inquiring."
+        );
+      } else if (err instanceof ApiError && err.code === "AUTH_REQUIRED") {
+        setError("Sign in to contact the owner.");
+      } else {
+        handleClientError(err, { fallback: "Unable to send inquiry. Please try again." });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -107,10 +212,46 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
             Direct Connect
           </span>
         </div>
-        <p className="text-xs text-charcoal/50 mb-4">Request callback, arrange a physical viewing or get brochure.</p>
+        <p className="text-xs text-charcoal/50 mb-2">Request callback, arrange a physical viewing or get brochure.</p>
+        {!isLoggedIn ? (
+          <p className="text-[11px] font-semibold text-indigo mb-4">
+            <Link
+              href={`${ROUTES.login}?next=${encodeURIComponent(`/property/${property.id}`)}`}
+              className="underline hover:text-terracotta"
+            >
+              Sign in
+            </Link>{" "}
+            to inquire · {BUYER_CONTACT_CREDIT_PACK.freeLimit} free contacts
+          </p>
+        ) : usesCredits && credits ? (
+          <p className="text-[11px] font-semibold text-charcoal/65 mb-4">
+            {credits.remaining} contact{credits.remaining === 1 ? "" : "s"} left
+          </p>
+        ) : (
+          <div className="mb-4" />
+        )}
+
+        {creditsExhausted ? (
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/90 p-3 space-y-2">
+            <p className="text-[11px] font-semibold text-amber-950">
+              Get {BUYER_CONTACT_CREDIT_PACK.credits} more for{" "}
+              {formatPlanPrice(BUYER_CONTACT_CREDIT_PACK.amountPaise)}.
+            </p>
+            <button
+              type="button"
+              disabled={buyingCredits}
+              onClick={() => void purchaseCredits()}
+              className="w-full py-2.5 px-3 bg-indigo text-white text-xs font-black uppercase tracking-wider rounded-xl disabled:opacity-50 cursor-pointer"
+            >
+              {buyingCredits
+                ? "Opening checkout…"
+                : `Buy +${BUYER_CONTACT_CREDIT_PACK.credits} contacts`}
+            </button>
+          </div>
+        ) : null}
 
         {/* Quick presets */}
-        <div className="mb-4">
+        <div className={`mb-4 ${!isLoggedIn || creditsExhausted ? "opacity-50 pointer-events-none" : ""}`}>
           <label className="block text-[10px] font-black uppercase tracking-wider text-charcoal/50 mb-1.5">
             Quick Inquiries
           </label>
@@ -248,7 +389,13 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isSubmitting || !agreeToTrustTerms}
+                disabled={
+                  isSubmitting ||
+                  !agreeToTrustTerms ||
+                  !isLoggedIn ||
+                  creditsExhausted ||
+                  buyingCredits
+                }
                 className="mt-1 w-full py-3 bg-terracotta hover:bg-terracotta-hover text-white font-bold rounded-xl shadow-md flex items-center justify-center gap-2 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none transition-all duration-200 cursor-pointer"
               >
                 {isSubmitting ? (

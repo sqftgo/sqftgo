@@ -7,6 +7,7 @@ export {
 } from "./data/destinations";
 export {
   destinationSlug,
+  normalizeDestinationSlug,
   findDestinationBySlug,
   destinationListingsHref,
   weddingInventoryCount,
@@ -15,6 +16,10 @@ export {
   listingsInDestination,
   averageGrowthScore,
   totalWeddingHotspots,
+  countWeddingHotspotDestinations,
+  growthScoreLabel,
+  growthScoreBand,
+  destinationServiceHref,
   countListingsInDestinations,
   regionForSelectedCity,
   tagStatsForDestinations,
@@ -26,6 +31,7 @@ export {
   type CityCountMap,
   type ProvidedLocation,
 } from "./logic";
+export { trackDestinationEvent } from "./analytics";
 export { default as DestinationHero } from "./components/DestinationHero";
 export { default as DestinationCard } from "./components/DestinationCard";
 export { default as DestinationDrawer } from "./components/DestinationDrawer";
