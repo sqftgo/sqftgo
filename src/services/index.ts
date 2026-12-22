@@ -32,6 +32,15 @@ export { platformService } from "./platform";
 export { kycService } from "./kyc";
 export { subscriptionService } from "./subscription";
 export { servicePlatformService, servicePlatformApi } from "./service-platform";
+export {
+  buyerContactCreditsService,
+  buyerContactCreditsApi,
+} from "./buyer-contact-credits";
+export type {
+  BuyerContactCreditsSummary,
+  BuyerContactCreditOrder,
+  BuyerContactCreditVerifyResult,
+} from "./buyer-contact-credits";
 
 export { assistanceService, assistanceApi, supabaseAssistanceRepository } from "./assistance";
 export type { AssistanceRepository } from "./assistance";

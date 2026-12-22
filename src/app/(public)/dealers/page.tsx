@@ -3,12 +3,18 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/context/AppContext";
+import { isAllBharatCity } from "@/constants/cities";
 import { isDealerCategory } from "@/features/dealers";
-import { Search, MapPin, Phone, Mail, Globe, ArrowRight, Building2, User, ShieldCheck } from "lucide-react";
-import { motion } from "framer-motion";
+import { DealerProfileCard } from "@/features/home/components/DealerProfileCard";
+import { PageHero, PageHeroStat } from "@/components/layout/PageHero";
+import {
+  ArrowRight01Icon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeIcon } from "@/lib/icons/hugeicon";
 
 export default function DealersPage() {
-  const { directoryProfiles, selectedCity } = useApp();
+  const { directoryProfiles, directoryProfilesReady, selectedCity } = useApp();
   const [searchTerm, setSearchTerm] = useState("");
   /** null = no category chip selected (show all dealers for the city). */
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -19,47 +25,64 @@ export default function DealersPage() {
 
   const categories = Array.from(new Set(dealerProfiles.map((p) => p.category)));
 
-  const filteredProfiles = dealerProfiles.filter((profile) => {
-    const matchesCity = profile.city.toLowerCase() === selectedCity.toLowerCase();
+  const cityDealers = dealerProfiles.filter(
+    (profile) =>
+      isAllBharatCity(selectedCity) ||
+      profile.city.toLowerCase() === selectedCity.toLowerCase()
+  );
+
+  const filteredProfiles = cityDealers.filter((profile) => {
     const matchesSearch =
       profile.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
       profile.firmName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       profile.ownerName.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = !selectedCategory || profile.category === selectedCategory;
-    return matchesCity && matchesSearch && matchesCategory;
+    return matchesSearch && matchesCategory;
   });
 
+  const verifiedCount = cityDealers.filter(
+    (p) => p.verificationStatus === "verified"
+  ).length;
+
   return (
-    <main className="min-h-screen bg-cream pt-32 pb-24 px-6">
-      <div className="max-w-7xl mx-auto w-full">
-        {/* Header */}
-        <div className="text-center mb-12 relative z-10">
-          <span className="text-terracotta font-extrabold text-xs uppercase tracking-widest block mb-2">
-            Professional network in your city
-          </span>
-          <h1 className="text-4xl md:text-5xl font-serif font-black text-charcoal tracking-tight mb-4">
-            Top Real Estate Dealers in Your City
+    <main className="min-h-[100dvh] bg-cream pb-24">
+      <PageHero
+        backgroundSrc="/indian_heritage_hero_bg.png"
+        backgroundAlt="Trusted real estate dealers across Bharat"
+        footer={
+          <>
+            <PageHeroStat value={cityDealers.length || "—"} label="Dealers Nearby" />
+            <PageHeroStat value={verifiedCount || "—"} label="Verified Partners" />
+            <PageHeroStat value={categories.length || "—"} label="Specialties" />
+            <PageHeroStat value="Directory" label="Live Profiles" />
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-2 text-center pt-10 md:pt-14">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-serif font-black tracking-tight leading-tight text-white max-w-3xl">
+            <span className="text-terracotta">believe</span> in trusted brokers
           </h1>
-          <p className="text-charcoal/70 max-w-2xl mx-auto font-medium text-lg">
-            Connect with the most trusted agents, brokers, architects, and developers in {selectedCity}.
+          <p className="text-white/80 text-sm sm:text-base md:text-lg font-medium max-w-2xl leading-relaxed">
+            {isAllBharatCity(selectedCity)
+              ? "Connect with verified agents, consultants, and developers across Bharat"
+              : `Top dealers ready to guide your next move in ${selectedCity}`}
           </p>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4 mb-12 justify-center items-center">
-          <div className="relative w-full md:w-96">
-            <input
-              type="text"
-              placeholder="Filter by Place, Firm, or Name..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white border border-sand rounded-2xl px-12 py-3.5 text-sm focus:outline-none focus:border-indigo text-charcoal font-semibold shadow-sm"
-            />
-            <Search className="w-5 h-5 text-charcoal/40 absolute left-4 top-1/2 -translate-y-1/2" />
-          </div>
-
+        <div className="w-full max-w-5xl relative z-20">
           {categories.length > 0 ? (
-            <div className="flex gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 no-scrollbar">
+            <div className="flex items-center gap-1 sm:gap-2 px-1 mb-3 overflow-x-auto scrollbar-none justify-center sm:justify-start">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className={`shrink-0 text-xs sm:text-sm font-bold uppercase tracking-[0.1em] px-4 py-2 rounded-full transition-colors duration-200 cursor-pointer border-none ${
+                  selectedCategory === null
+                    ? "bg-white text-indigo shadow-md"
+                    : "bg-white/10 text-white/75 hover:bg-white/20 hover:text-white backdrop-blur-sm"
+                }`}
+              >
+                All
+              </button>
               {categories.map((cat) => (
                 <button
                   key={cat}
@@ -67,143 +90,110 @@ export default function DealersPage() {
                   onClick={() =>
                     setSelectedCategory((prev) => (prev === cat ? null : cat))
                   }
-                  className={`whitespace-nowrap px-6 py-3.5 rounded-2xl text-xs font-bold transition-all duration-300 cursor-pointer ${
+                  className={`shrink-0 text-xs sm:text-sm font-bold uppercase tracking-[0.1em] px-4 py-2 rounded-full transition-colors duration-200 cursor-pointer border-none ${
                     selectedCategory === cat
-                      ? "bg-indigo text-white shadow-md"
-                      : "bg-white border border-sand text-charcoal hover:border-indigo/30"
+                      ? "bg-white text-indigo shadow-md"
+                      : "bg-white/10 text-white/75 hover:bg-white/20 hover:text-white backdrop-blur-sm"
                   }`}
                 >
-                  {cat}
+                  {cat.split("&")[0].trim()}
                 </button>
               ))}
             </div>
           ) : null}
-        </div>
 
-        {/* Dealers Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredProfiles.length > 0 ? (
-            filteredProfiles.map((profile, idx) => (
-              <motion.div
-                key={profile.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: idx * 0.1 }}
-                className="bg-white rounded-3xl border border-sand hover:border-indigo/25 p-8 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group relative overflow-hidden"
-              >
-                <div className="flex items-start justify-between mb-5">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo/5 border border-indigo/10 flex items-center justify-center text-indigo group-hover:bg-indigo group-hover:text-white transition-all duration-300 shadow-inner shrink-0">
-                    <Building2 className="w-5.5 h-5.5" />
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5">
-                    <span className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider border ${
-                      profile.category === "Agent & Broker" 
-                        ? "bg-gold-soft text-gold border-gold/20" 
-                        : "bg-[#f4f7fb] text-indigo border-indigo/10"
-                    }`}>
-                      {profile.category}
-                    </span>
-                  </div>
-                </div>
-                
-                <h3 className="text-lg font-serif font-black text-charcoal mb-1 line-clamp-1 group-hover:text-indigo transition-colors duration-200">
-                  {profile.firmName}
-                </h3>
-                
-                <div className="flex items-center gap-1.5 text-xs text-charcoal/50 mb-4">
-                  <span className="font-bold">Principal:</span>
-                  <span className="font-extrabold text-charcoal/80 group-hover:text-indigo transition-colors">{profile.ownerName}</span>
-                </div>
-
-                <p className="text-xs text-charcoal/65 leading-relaxed font-semibold mb-5 line-clamp-2 min-h-[2.5rem]">
-                  {profile.description}
-                </p>
-                
-                <div className="flex flex-col gap-2.5 mb-6 text-[11px] font-semibold text-charcoal/70 bg-[#faf8f5]/60 p-4 rounded-2xl border border-sand/40">
-                  <div className="flex items-start gap-2.5">
-                    <MapPin className="w-3.5 h-3.5 text-terracotta shrink-0 mt-0.5" />
-                    <span>{profile.address}</span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Phone className="w-3.5 h-3.5 text-indigo shrink-0" />
-                    <span>{profile.mobile}</span>
-                  </div>
-                </div>
-                
-                <div className="mt-auto pt-5 border-t border-sand/50">
-                  <Link 
-                    href={`/dealers/${profile.id}`}
-                    className="flex items-center justify-center gap-2 w-full py-3 bg-white border border-indigo/25 text-indigo hover:border-indigo hover:bg-indigo hover:text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-sm"
-                  >
-                    <span>View Profile</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </div>
-              </motion.div>
-            ))
-          ) : (
-            <div className="col-span-full text-center py-20">
-              <p className="text-charcoal/50 font-semibold">No dealers found matching your criteria.</p>
-            </div>
-          )}
-        </div>
-
-        {/* Professional Onboarding Banner (Premium Design System) */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-indigo to-slate-900 text-white p-8 md:p-12 shadow-2xl lg:grid lg:grid-cols-12 lg:items-center lg:gap-12 gap-8 border-2 border-white/10 group mt-20"
-        >
-          {/* Ambient Back Decor */}
-          <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-white/5 rounded-full blur-[80px] pointer-events-none" />
-          
-          <div className="lg:col-span-7 flex flex-col gap-6 text-left relative z-10">
-            <span className="px-3 py-1 bg-white/20 border border-white/10 text-white text-[9px] font-black uppercase tracking-widest rounded w-fit">
-              Partner Registry
-            </span>
-            <div className="flex flex-col gap-3">
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-black tracking-tight leading-tight text-white">
-                Are you a Real Estate Professional? <br />
-                Grow Your Business with SqftGo.
-              </h2>
-              <p className="text-slate-200 text-xs sm:text-sm leading-relaxed font-semibold max-w-xl">
-                List your residential, commercial, or agricultural properties, manage buyer enquiries in real-time, and get verified in our premium regional business directory.
-              </p>
-            </div>
-            
-            <div className="w-fit">
-              <Link
-                href="/dealer/dashboard"
-                className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-cream text-indigo hover:text-indigo-hover font-black text-xs uppercase tracking-widest shadow-lg transition-all duration-200"
-              >
-                <span>Access Dealers Dashboard</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Stylized Collage Column */}
-          <div className="hidden lg:flex lg:col-span-5 justify-center items-center relative z-10 min-h-[360px]">
-            <div className="relative w-[300px] h-[360px]">
-              {/* Terracotta Accent Card (Tilted) */}
-              <div className="absolute inset-0 bg-terracotta rounded-[32px] shadow-2xl transform -rotate-6 group-hover:rotate-0 transition-all duration-500" />
-              
-              {/* Offset Tilted White Outline Border */}
-              <div className="absolute inset-0 border-2 border-white/80 rounded-[32px] transform rotate-3 group-hover:rotate-0 transition-all duration-500 pointer-events-none" />
-              
-              {/* Image Container (Tilted slightly differently) */}
-              <div className="absolute inset-3 rounded-[24px] overflow-hidden bg-white shadow-lg transform -rotate-2 group-hover:rotate-0 transition-all duration-500">
-                <img
-                  src="https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=600&auto=format&fit=crop"
-                  alt="Grow your business with SqftGo"
-                  className="w-full h-full object-cover object-center"
+          <div className="bg-white rounded-2xl md:rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.22)] overflow-visible">
+            <div className="flex flex-col md:flex-row md:items-stretch">
+              <div className="relative z-10 flex-1 flex items-center px-5 py-3.5 sm:py-4 min-w-0">
+                <HugeIcon
+                  icon={Search01Icon}
+                  size={18}
+                  className="text-charcoal/35 shrink-0 mr-3"
                 />
+                <div className="flex flex-col justify-center min-w-0 flex-1">
+                  <span className="text-[10px] font-bold text-[#9aa5b5] uppercase tracking-[0.12em] mb-1">
+                    Search dealers
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Firm, name, or locality…"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="text-sm font-bold text-charcoal bg-transparent outline-none placeholder:text-[#b0bac8] placeholder:font-medium w-full py-0 border-none focus:ring-0 p-0"
+                  />
+                </div>
+              </div>
+              <div className="p-3 md:p-2 md:pl-0 shrink-0 flex">
+                <Link
+                  href="/dealer/register"
+                  className="w-full md:w-auto md:min-w-[200px] bg-terracotta hover:bg-terracotta-hover text-white font-extrabold text-xs sm:text-sm uppercase tracking-[0.1em] px-6 py-4 md:py-0 md:rounded-full rounded-xl shadow-[0_8px_24px_rgba(201,91,60,0.35)] transition-all duration-250 cursor-pointer active:scale-[0.99] flex items-center justify-center gap-2 border-none"
+                >
+                  Register as dealer
+                  <HugeIcon icon={ArrowRight01Icon} size={16} />
+                </Link>
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
+      </PageHero>
 
+      <div className="max-w-7xl mx-auto w-full px-6">
+        {!directoryProfilesReady ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="h-[360px] rounded-3xl bg-sand/40 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredProfiles.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+            {filteredProfiles.map((profile) => (
+              <DealerProfileCard key={profile.id} profile={profile} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-sand bg-white px-6 py-16 text-center shadow-[var(--shadow-card)]">
+            <p className="text-charcoal/55 font-semibold">
+              No dealers found matching your criteria.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedCategory(null);
+              }}
+              className="mt-4 text-sm font-bold text-terracotta hover:text-terracotta-hover cursor-pointer"
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+
+        <section className="relative mt-16 overflow-hidden rounded-3xl bg-gradient-to-r from-indigo to-[#0f1c33] text-white p-8 md:p-12 shadow-[var(--shadow-card-hover)]">
+          <div
+            aria-hidden
+            className="absolute top-0 right-0 w-[280px] h-[280px] bg-terracotta/20 rounded-full blur-[80px] pointer-events-none"
+          />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+            <div className="max-w-xl text-left">
+              <h2 className="text-2xl sm:text-3xl font-serif font-black tracking-tight leading-tight">
+                Are you a real estate professional?
+              </h2>
+              <p className="mt-3 text-white/70 text-sm leading-relaxed font-medium">
+                List properties, manage buyer enquiries, and get verified in the SqftGo dealer directory.
+              </p>
+            </div>
+            <Link
+              href="/dealer/register"
+              className="inline-flex items-center justify-center gap-2 shrink-0 px-6 py-3.5 rounded-xl bg-white text-indigo hover:bg-cream font-bold text-sm shadow-lg transition-colors"
+            >
+              Register as a dealer
+              <HugeIcon icon={ArrowRight01Icon} size={16} />
+            </Link>
+          </div>
+        </section>
       </div>
     </main>
   );

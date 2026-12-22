@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Upload, Plus, Trash } from "lucide-react";
+import { Upload, Plus, Trash } from "@/lib/icons/lucide";
 import { FormField, TextInput, TextArea } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/Button";
 import type { ProjectFormValues, SetProjectField } from "../types";

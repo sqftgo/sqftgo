@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
+import { X } from "@/lib/icons/lucide";
 
 interface SignupPromptProps {
   nextPath: string;

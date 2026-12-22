@@ -10,7 +10,7 @@ import {
   Phone,
   User,
   ArrowLeft,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { queryKeys } from "@/lib/queryKeys";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { projectService } from "@/services";

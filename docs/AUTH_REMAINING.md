@@ -102,6 +102,7 @@ Local demo (dev only):
 |-------|----------|------|
 | `user@sqftgo.com` | `sqftgo26` | user |
 | `broker@sqftgo.com` | `sqftgo26` | broker |
+| `service@sqftgo.com` | `sqftgo26` | user + service directory (`+91 9876501234` OTP at `/services/login`) |
 | `admin@sqftgo.com` | `sqftgo26` | admin (not on login UI) |
 
 ### 6. Optional hardening

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/lib/icons/lucide";
 import { cn } from "@/lib/cn";
 
 export interface SearchInputProps

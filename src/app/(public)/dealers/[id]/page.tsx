@@ -21,7 +21,7 @@ import {
   Clock,
   Briefcase,
   CheckCircle2,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { PropertyCard } from "@/features/properties";
 import { filterDealerListings } from "@/lib/ownership";
 
