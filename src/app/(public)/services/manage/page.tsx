@@ -2,6 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
+import {
+  clearPendingRazorpayCheckout,
+  pendingFromRazorpayHandler,
+  savePendingRazorpayCheckout,
+} from "@/lib/payments/pending-razorpay-checkout";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
@@ -179,11 +184,15 @@ export default function ManageServicePage() {
         theme: { color: "#2D375F" },
         handler: async (response) => {
           try {
+            savePendingRazorpayCheckout(
+              pendingFromRazorpayHandler("website_promo", response),
+            );
             const verified = await servicePlatformService.verifyWebsitePromotionPayment({
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+            clearPendingRazorpayCheckout();
             setPromo(verified.promotion);
             setMessage("Premium Website Promotion activated.");
             const refreshed = await servicePlatformService.getWebsitePromotion();

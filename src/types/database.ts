@@ -1055,7 +1055,7 @@ export type ListingOrderInsert = {
 
 export type ListingOrderUpdate = Partial<ListingOrderInsert>;
 
-export type SubscriptionPlanDb = "starter" | "professional" | "enterprise";
+export type SubscriptionPlanDb = "pilot" | "starter" | "professional" | "enterprise";
 export type SubscriptionStatusDb =
   | "inactive"
   | "pending"

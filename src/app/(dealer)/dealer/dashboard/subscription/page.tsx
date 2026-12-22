@@ -3,6 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { GENERIC_SERVER_ERROR } from "@/lib/api/public-error";
 import { handleClientError } from "@/lib/errors/handle-client-error";
+import {
+  clearPendingRazorpayCheckout,
+  pendingFromRazorpayHandler,
+  savePendingRazorpayCheckout,
+} from "@/lib/payments/pending-razorpay-checkout";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -21,6 +26,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import {
+  getPartnerPlan,
   PARTNER_PLANS,
   formatPlanPrice,
   type PartnerPlanId,
@@ -146,11 +152,13 @@ export default function DealerSubscriptionPage() {
         theme: { color: "#2F3A5F" },
         handler: async (response) => {
           try {
+            savePendingRazorpayCheckout(pendingFromRazorpayHandler("subscription", response));
             await subscriptionService.verifyPayment({
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+            clearPendingRazorpayCheckout();
             setNotice("Payment verified — your plan is now active!");
             await load();
           } catch (verifyErr) {
@@ -173,7 +181,7 @@ export default function DealerSubscriptionPage() {
   if (loading) return <GlobalLoading label="Loading subscription…" />;
   if (error && !overview) return <ErrorState message={error} onRetry={() => void load()} />;
 
-  const plan = PARTNER_PLANS[0];
+  const plan = getPartnerPlan("pilot") ?? PARTNER_PLANS[0];
   const Icon = (plan.id in PLAN_ICONS ? PLAN_ICONS[plan.id as keyof typeof PLAN_ICONS] : Zap) ?? Zap;
   const isCurrent = activePlanId === plan.id;
   const isBusy = busyPlan === plan.id;
@@ -211,7 +219,7 @@ export default function DealerSubscriptionPage() {
                     <Badge tone={statusTone} size="sm">{overview.subscription.status}</Badge>
                   </div>
                   <p className="font-serif text-xl font-black capitalize text-indigo">
-                    SqftGo Starter · ₹99 / month
+                    {plan.name} · {formatPlanPrice(overview.subscription.amountPaise)} / month
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-charcoal/55">
                     Renews {formatDate(overview.subscription.currentPeriodEnd)}
@@ -276,7 +284,7 @@ export default function DealerSubscriptionPage() {
               <div className="flex flex-col gap-1">
                 <div className="flex items-end gap-2">
                   <span className="font-serif text-6xl font-black tracking-tight text-indigo leading-none tabular-nums">
-                    ₹99
+                    {formatPlanPrice(plan.amountPaise)}
                   </span>
                   <span className="text-base font-semibold text-charcoal/45 pb-1">/month</span>
                 </div>
@@ -288,7 +296,7 @@ export default function DealerSubscriptionPage() {
               {/* Value chips */}
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { icon: IndianRupee, label: "₹99 flat", sub: "No hidden charges" },
+                  { icon: IndianRupee, label: `${formatPlanPrice(plan.amountPaise)} flat`, sub: "No hidden charges" },
                   { icon: CalendarCheck, label: "30-day cycle", sub: "Auto-renews monthly" },
                   { icon: BadgeCheck, label: "RERA verified", sub: "Trusted platform" },
                   { icon: Sparkles, label: "Instant access", sub: "Active after payment" },
@@ -317,7 +325,7 @@ export default function DealerSubscriptionPage() {
                   : isBusy
                     ? "Opening checkout…"
                     : overview?.billingEnabled
-                      ? "Subscribe · ₹99 / month"
+                      ? `Subscribe · ${formatPlanPrice(plan.amountPaise)} / month`
                       : "Configure Razorpay to pay"}
               </Button>
 
