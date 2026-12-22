@@ -1,4 +1,4 @@
-export type PartnerPlanId = "starter" | "professional" | "enterprise";
+export type PartnerPlanId = "pilot" | "starter" | "professional" | "enterprise";
 
 export type PartnerPlan = {
   id: PartnerPlanId;
@@ -16,6 +16,21 @@ export type PartnerPlan = {
 
 /** Amounts are in paise (₹1 = 100). */
 export const PARTNER_PLANS: PartnerPlan[] = [
+  {
+    id: "pilot",
+    name: "Live payment test",
+    tagline: "Small monthly charge to verify Razorpay live checkout",
+    amountPaise: 2_000,
+    currency: "INR",
+    periodLabel: "/month",
+    billingDays: 30,
+    listingLimit: null,
+    features: [
+      "Same partner access as Starter (for live payment testing)",
+      "Unlimited active listings while active",
+      "Remove or hide this plan after live checkout is verified",
+    ],
+  },
   {
     id: "starter",
     name: "Starter",

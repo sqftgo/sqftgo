@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createSubscriptionOrderSchema = z.object({
-  planId: z.enum(["starter", "professional", "enterprise"]),
+  planId: z.enum(["pilot", "starter", "professional", "enterprise"]),
 });
 
 export const verifySubscriptionPaymentSchema = z.object({

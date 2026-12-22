@@ -1127,7 +1127,7 @@ export type BuyerContactOrderInsert = {
 
 export type BuyerContactOrderUpdate = Partial<BuyerContactOrderInsert>;
 
-export type SubscriptionPlanDb = "starter" | "professional" | "enterprise";
+export type SubscriptionPlanDb = "pilot" | "starter" | "professional" | "enterprise";
 export type SubscriptionStatusDb =
   | "inactive"
   | "pending"

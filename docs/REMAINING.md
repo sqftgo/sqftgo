@@ -199,7 +199,7 @@ From `AUTH_REMAINING.md` (summary):
 - `dealer_kyc` + documents + private `dealer-kyc` bucket; dealer submit + admin `/admin/kyc` review
 - Route-group `error.tsx` boundaries (admin / dealer / public)
 
-**Billing:** listing packs + monthly partner plans share one Razorpay stack. Listing cap is enforced (free + active plan cap + bought packs). Period end is checked on each create. **Live keys / webhook / first test payment are still ops** — keep secrets in local `.env`. Webhook: `/api/webhooks/razorpay` (`payment.captured`).
+**Billing:** listing packs + monthly partner plans share one Razorpay stack. Listing cap is enforced (free + active plan cap + bought packs). Period end is checked on each create. **Live keys / webhook / first test payment are still ops** — keep secrets in local `.env`. Webhook: `/api/webhooks/razorpay` (`payment.captured`). Client retries pending verify after Razorpay success (sessionStorage / AsyncStorage) on app focus; webhook still required if the client never got payment ids.
 
 ---
 

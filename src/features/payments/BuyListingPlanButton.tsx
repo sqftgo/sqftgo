@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import { Button } from "@/components/ui";
+import {
+  clearPendingRazorpayCheckout,
+  pendingFromRazorpayHandler,
+  savePendingRazorpayCheckout,
+} from "@/lib/payments/pending-razorpay-checkout";
 import { listingPlanApi } from "@/services/listing-plans";
 import { openRazorpayCheckout } from "@/lib/razorpay/checkout";
 import type { ListingPlan } from "@/types/listing-plan";
@@ -38,11 +43,13 @@ export function BuyListingPlanButton({ plan, onPaid }: Props) {
           theme: { color: "#2F3A5F" },
           handler: async (response) => {
             try {
+              savePendingRazorpayCheckout(pendingFromRazorpayHandler("listing", response));
               await listingPlanApi.verifyPayment({
                 razorpayOrderId: response.razorpay_order_id,
                 razorpayPaymentId: response.razorpay_payment_id,
                 razorpaySignature: response.razorpay_signature,
               });
+              clearPendingRazorpayCheckout();
               resolve();
             } catch (err) {
               reject(err);

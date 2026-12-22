@@ -23,10 +23,13 @@ export const listingPlanApi = {
     razorpayPaymentId: string;
     razorpaySignature: string;
   }) =>
-    apiClient<{ ok: boolean; quota: DealerListingQuotaView }>("/api/payments/razorpay/verify", {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
+    apiClient<{ ok: boolean; alreadyProcessed?: boolean; quota: DealerListingQuotaView }>(
+      "/api/payments/razorpay/verify",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    ),
   adminList: () => apiClient<ListingPlan[]>("/api/admin/listing-plans"),
   adminCreate: (input: {
     slug: string;

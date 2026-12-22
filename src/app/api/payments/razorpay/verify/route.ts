@@ -77,9 +77,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await fulfillListingOrder(admin, { orderId: order.id, paymentId: razorpayPaymentId });
+    const fulfilled = await fulfillListingOrder(admin, {
+      orderId: order.id,
+      paymentId: razorpayPaymentId,
+    });
     const quota = await loadDealerListingQuota(admin, user.id);
-    return jsonOk({ ok: true, quota });
+    return jsonOk({ ok: true, alreadyProcessed: fulfilled.alreadyPaid, quota });
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Unable to confirm payment", 500);
   }
