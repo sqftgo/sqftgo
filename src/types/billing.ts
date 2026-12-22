@@ -1,4 +1,4 @@
-export type PartnerPlanId = "starter" | "professional" | "enterprise";
+export type PartnerPlanId = "pilot" | "starter" | "professional" | "enterprise";
 
 export type SubscriptionStatusUi =
   | "inactive"

@@ -20,10 +20,16 @@ import {
 } from "@/lib/icons/lucide";
 import { useApp } from "@/context/AppContext";
 import {
+  getPartnerPlan,
   PARTNER_PLANS,
   formatPlanPrice,
   type PartnerPlanId,
 } from "@/features/billing/plans";
+import {
+  clearPendingRazorpayCheckout,
+  pendingFromRazorpayHandler,
+  savePendingRazorpayCheckout,
+} from "@/lib/payments/pending-razorpay-checkout";
 import { openRazorpayCheckout } from "@/lib/razorpay/checkout";
 import { subscriptionService } from "@/services/subscription";
 import type { SubscriptionOverview } from "@/types/billing";
@@ -146,18 +152,20 @@ export function DealerBillingPage() {
         amount: order.amount,
         currency: order.currency,
         name: "SqftGo Partner",
-        description: `${order.plan.name} — ₹99/month`,
+        description: `${order.plan.name} — ${formatPlanPrice(order.plan.amountPaise)}/month`,
         order_id: order.orderId,
         prefill: { name: userName || undefined, email: userEmail || undefined },
         notes: { plan_id: planId },
         theme: { color: "#2F3A5F" },
         handler: async (response) => {
           try {
+            savePendingRazorpayCheckout(pendingFromRazorpayHandler("subscription", response));
             await subscriptionService.verifyPayment({
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
+            clearPendingRazorpayCheckout();
             setNotice("Payment verified — your plan is now active!");
             setLane("overview");
             await load();
@@ -188,7 +196,7 @@ export function DealerBillingPage() {
   if (loading) return <GlobalLoading label="Loading plans & billing…" />;
   if (error && !overview) return <ErrorState message={error} onRetry={() => void load()} />;
 
-  const plan = PARTNER_PLANS[0];
+  const plan = getPartnerPlan("pilot") ?? PARTNER_PLANS[0];
   const isCurrent = activePlanId === plan.id;
   const isBusy = busyPlan === plan.id;
   const sub = overview?.subscription;
