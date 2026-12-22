@@ -13,7 +13,7 @@ export const DEFAULT_LISTING_FILTERS: ListingFilter[] = [
     { label: "4 BHK", value: "4" },
   ], active: true, system: true, sortOrder: 50 },
   { id: "price", key: "price", label: "Budget Price", kind: "price", propertyField: "price", options: [], active: true, system: true, sortOrder: 60 },
-  { id: "size", key: "size", label: "Property Size (sq.ft.)", kind: "size", propertyField: "size", options: [], active: true, system: true, sortOrder: 70 },
+  { id: "size", key: "size", label: "Property Size (sq.ft.)", kind: "size", propertyField: "size", options: [], active: false, system: true, sortOrder: 70 },
   { id: "furnishing", key: "furnishing", label: "Furnishing", kind: "furnishing", propertyField: "furnished", options: [
     { label: "Furnished", value: "Furnished" },
     { label: "Semi-Furnished", value: "Semi-Furnished" },
@@ -24,7 +24,7 @@ export const DEFAULT_LISTING_FILTERS: ListingFilter[] = [
   { id: "featured", key: "featured", label: "Featured Collection Only", kind: "featured", propertyField: "featured", options: [], active: true, system: true, sortOrder: 110 },
 ];
 
-export const HEADER_FILTER_KEYS = new Set(["city", "locality", "type", "purpose", "price"]);
+export const HEADER_FILTER_KEYS = new Set(["city", "locality", "type", "purpose"]);
 
 export function isListingFilterOn(filters: ListingFilter[], key: string): boolean {
   const match = filters.find((f) => f.key === key);

@@ -18,7 +18,7 @@ import {
   ChevronLeft,
   Plus,
   AlertCircle,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 import CustomSelect from "@/components/ui/CustomSelect";
 import { useActiveCities } from "@/hooks/useActiveCities";

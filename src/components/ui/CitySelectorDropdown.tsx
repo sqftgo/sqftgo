@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
-import { Search, MapPin, X } from "lucide-react";
+import { Search, MapPin, X } from "@/lib/icons/lucide";
 import { ALL_BHARAT_CITY } from "@/constants/cities";
 
 const CityIcon = () => (

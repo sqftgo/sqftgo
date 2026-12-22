@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle } from "@/lib/icons/lucide";
 
 interface EmptyStateProps {
   title: string;

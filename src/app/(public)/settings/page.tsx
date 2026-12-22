@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useApp } from "@/context/AppContext";
 import Link from "next/link";
-import { Settings, Bell, User, ChevronRight, Shield } from "lucide-react";
+import { Settings, Bell, User, ChevronRight, Shield } from "@/lib/icons/lucide";
 import {
   Switch,
   SettingsRow,
@@ -22,7 +22,7 @@ import {
 import { toast } from "@/lib/toast/store";
 
 export default function PublicSettingsPage() {
-  const { isLoggedIn, userEmail } = useApp();
+  const { isLoggedIn, sessionReady, userEmail } = useApp();
   const [resetBusy, setResetBusy] = useState(false);
 
   const [settings, setSettings] = useState({
@@ -71,6 +71,14 @@ export default function PublicSettingsPage() {
     }
   };
 
+  if (!sessionReady) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center p-6">
+        <p className="text-sm font-semibold text-charcoal/50">Loading settings…</p>
+      </div>
+    );
+  }
+
   if (!isLoggedIn) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-6">
@@ -79,7 +87,7 @@ export default function PublicSettingsPage() {
           description="Please login to access settings."
           icon={<Settings className="w-8 h-8 text-indigo/40" />}
         >
-          <Link href="/login">
+          <Link href="/login?next=/settings">
             <Button variant="secondary" fullWidth>
               Sign In
             </Button>

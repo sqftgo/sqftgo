@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
-import { Wrench } from "lucide-react";
+import { Wrench } from "@/lib/icons/lucide";
 import { TextInput, TextArea } from "@/components/ui";
 import { CatalogIconPicker, TaxonomyManager } from "@/features/admin";
 import {
@@ -181,8 +181,9 @@ export default function AdminServicesPage() {
 
   return (
     <TaxonomyManager
-      title="Service types"
-      description="Trades shown on the public Services directory (name + description)."
+      eyebrow="Services"
+      title="Directory"
+      description="Service trades shown on the public Services directory — names, icons, and descriptions."
       icon={Wrench}
       itemLabel="Service type"
       items={filtered}

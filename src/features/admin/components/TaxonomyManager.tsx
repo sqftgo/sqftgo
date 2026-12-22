@@ -7,20 +7,21 @@ import {
   List,
   Pencil,
   Plus,
-  Search,
   Trash2,
   type LucideIcon,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { DashboardPageHeader } from "@/components/ui/DashboardPageHeader";
 import { Alert } from "@/components/ui/Alert";
 import { Switch } from "@/components/ui/Switch";
 import { Badge } from "@/components/ui/Badge";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { TextInput } from "@/components/ui/FormField";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { Panel } from "@/components/ui/Panel";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { AdminCard } from "@/components/ui/AdminCard";
 import { cn } from "@/lib/cn";
+import { DashboardPage } from "@/components/layout/DashboardPage";
 
 export type TaxonomyLayout = "list" | "grid";
 
@@ -37,6 +38,8 @@ export type TaxonomyRow = {
 export type TaxonomyManagerProps = {
   title: string;
   description: string;
+  /** Header eyebrow; defaults to Catalog. */
+  eyebrow?: string;
   icon: LucideIcon;
   itemLabel: string;
   items: TaxonomyRow[];
@@ -75,6 +78,7 @@ export type TaxonomyManagerProps = {
 export function TaxonomyManager({
   title,
   description,
+  eyebrow = "Catalog",
   icon: Icon,
   itemLabel,
   items,
@@ -131,8 +135,9 @@ export function TaxonomyManager({
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <DashboardPage className="space-y-6">
       <DashboardPageHeader
+        eyebrow={eyebrow}
         title={title}
         description={description}
         actions={
@@ -141,16 +146,16 @@ export function TaxonomyManager({
               <p className="text-[9px] font-black uppercase tracking-widest text-charcoal/35">
                 Total
               </p>
-              <p className="text-lg font-serif font-black text-indigo leading-none">
+              <p className="font-serif text-lg font-black leading-none text-indigo">
                 {items.length}
               </p>
             </div>
-            <div className="hidden sm:block h-8 w-px bg-indigo/10" />
+            <div className="hidden h-8 w-px bg-indigo/10 sm:block" />
             <div className="hidden sm:block">
               <p className="text-[9px] font-black uppercase tracking-widest text-charcoal/35">
                 Active
               </p>
-              <p className="text-lg font-serif font-black text-terracotta leading-none">
+              <p className="font-serif text-lg font-black leading-none text-terracotta">
                 {activeCount}
               </p>
             </div>
@@ -169,12 +174,12 @@ export function TaxonomyManager({
         <Alert variant="danger" title={error} onDismiss={onDismissError} />
       ) : null}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,340px)_1fr] gap-6 items-start">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,340px)_1fr]">
         <Panel
           title={`Add ${itemLabel}`}
-          description={`Create a new ${itemLabel.toLowerCase()} for listings`}
+          description={`Create a new ${itemLabel.toLowerCase()} for the catalog`}
           padding="md"
-          rounded="2xl"
+          rounded="3xl"
         >
           <form
             className="space-y-4"
@@ -184,32 +189,35 @@ export function TaxonomyManager({
             }}
           >
             {form}
-            <Button type="submit" size="md" disabled={submitDisabled || busy} className="w-full sm:w-auto">
-              <Plus className="w-4 h-4" />
+            <Button
+              type="submit"
+              size="md"
+              disabled={submitDisabled || busy}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="h-4 w-4" />
               Add {itemLabel}
             </Button>
           </form>
         </Panel>
 
-        <Panel
-          title={`All ${title}`}
-          description={`${items.length} ${itemLabel.toLowerCase()}${items.length === 1 ? "" : "s"}`}
-          padding="none"
-          rounded="2xl"
-          actions={
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:w-52">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-charcoal/35 pointer-events-none" />
-                <TextInput
-                  value={search}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder ?? `Search ${title.toLowerCase()}…`}
-                  className="pl-9 py-2 text-xs"
-                  aria-label={`Search ${title}`}
-                />
-              </div>
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-[1.35rem] border border-indigo/10 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs font-semibold text-charcoal/50">
+              {items.length} {itemLabel.toLowerCase()}
+              {items.length === 1 ? "" : "s"}
+              {onReorder && layout === "list" ? " · drag to reorder" : ""}
+            </p>
+            <div className="flex items-center gap-2">
+              <SearchInput
+                value={search}
+                onChange={onSearchChange}
+                placeholder={searchPlaceholder ?? `Search ${title.toLowerCase()}…`}
+                accent="terracotta"
+                containerClassName="w-full sm:w-56 flex-none min-w-0"
+              />
               <div
-                className="flex items-center rounded-xl border border-indigo/10 bg-cream/50 p-0.5 shrink-0"
+                className="flex shrink-0 gap-1 rounded-[1.1rem] border border-indigo/10 bg-white p-1"
                 role="group"
                 aria-label="Layout"
               >
@@ -217,47 +225,45 @@ export function TaxonomyManager({
                   type="button"
                   onClick={() => setLayout("list")}
                   className={cn(
-                    "p-2 rounded-lg transition-colors cursor-pointer",
+                    "rounded-xl p-2 transition-colors",
                     layout === "list"
-                      ? "bg-white text-terracotta shadow-sm"
-                      : "text-charcoal/40 hover:text-charcoal/70"
+                      ? "bg-terracotta text-white shadow-sm shadow-terracotta/20"
+                      : "text-charcoal/40 hover:bg-cream hover:text-charcoal"
                   )}
                   aria-label="List layout"
                   aria-pressed={layout === "list"}
                 >
-                  <List className="w-3.5 h-3.5" />
+                  <List className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setLayout("grid")}
                   className={cn(
-                    "p-2 rounded-lg transition-colors cursor-pointer",
+                    "rounded-xl p-2 transition-colors",
                     layout === "grid"
-                      ? "bg-white text-terracotta shadow-sm"
-                      : "text-charcoal/40 hover:text-charcoal/70"
+                      ? "bg-terracotta text-white shadow-sm shadow-terracotta/20"
+                      : "text-charcoal/40 hover:bg-cream hover:text-charcoal"
                   )}
                   aria-label="Grid layout"
                   aria-pressed={layout === "grid"}
                 >
-                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <LayoutGrid className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
-          }
-        >
+          </div>
+
           {items.length === 0 ? (
-            <div className="p-8">
-              <EmptyState
-                icon={<Icon className="w-5 h-5" />}
-                title={emptyTitle ?? `No ${title.toLowerCase()} yet`}
-                description={
-                  emptyDescription ??
-                  `Add your first ${itemLabel.toLowerCase()} using the form.`
-                }
-              />
-            </div>
+            <EmptyState
+              icon={<Icon className="h-8 w-8 text-terracotta/40" />}
+              title={emptyTitle ?? `No ${title.toLowerCase()} yet`}
+              description={
+                emptyDescription ??
+                `Add your first ${itemLabel.toLowerCase()} using the form.`
+              }
+            />
           ) : layout === "grid" ? (
-            <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {items.map((item) => (
                 <TaxonomyCard
                   key={item.id}
@@ -269,29 +275,31 @@ export function TaxonomyManager({
               ))}
             </div>
           ) : (
-            <div className="divide-y divide-indigo/5">
-              {items.map((item) => (
-                <TaxonomyListRow
-                  key={item.id}
-                  item={item}
-                  onToggle={onToggle}
-                  onDeleteRequest={onDeleteRequest}
-                  onEditRequest={onEditRequest}
-                  draggable={Boolean(onReorder)}
-                  dragging={dragId === item.id}
-                  onDragStart={() => setDragId(item.id)}
-                  onDragOver={(e) => {
-                    if (!onReorder) return;
-                    e.preventDefault();
-                    dragOverId.current = item.id;
-                  }}
-                  onDrop={() => handleDropReorder(item.id)}
-                  onDragEnd={() => setDragId(null)}
-                />
-              ))}
-            </div>
+            <Panel padding="none" rounded="3xl">
+              <div className="divide-y divide-indigo/5">
+                {items.map((item) => (
+                  <TaxonomyListRow
+                    key={item.id}
+                    item={item}
+                    onToggle={onToggle}
+                    onDeleteRequest={onDeleteRequest}
+                    onEditRequest={onEditRequest}
+                    draggable={Boolean(onReorder)}
+                    dragging={dragId === item.id}
+                    onDragStart={() => setDragId(item.id)}
+                    onDragOver={(e) => {
+                      if (!onReorder) return;
+                      e.preventDefault();
+                      dragOverId.current = item.id;
+                    }}
+                    onDrop={() => handleDropReorder(item.id)}
+                    onDragEnd={() => setDragId(null)}
+                  />
+                ))}
+              </div>
+            </Panel>
           )}
-        </Panel>
+        </div>
       </div>
 
       <ConfirmDialog
@@ -333,7 +341,7 @@ export function TaxonomyManager({
           <div className="space-y-4">{editForm}</div>
         </Dialog>
       ) : null}
-    </div>
+    </DashboardPage>
   );
 }
 
@@ -363,8 +371,8 @@ function TaxonomyListRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 hover:bg-sand/30 transition-colors",
-        dragging && "opacity-50 bg-sand/40"
+        "flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-sand/30 sm:gap-4 sm:px-5",
+        dragging && "bg-sand/40 opacity-50"
       )}
       draggable={draggable}
       onDragStart={onDragStart}
@@ -374,39 +382,43 @@ function TaxonomyListRow({
     >
       {draggable ? (
         <span
-          className="text-charcoal/30 cursor-grab active:cursor-grabbing shrink-0"
+          className="shrink-0 cursor-grab text-charcoal/30 active:cursor-grabbing"
           aria-hidden
         >
-          <GripVertical className="w-4 h-4" />
+          <GripVertical className="h-4 w-4" />
         </span>
       ) : null}
       {item.leading ? (
-        <div className="w-11 h-11 rounded-xl bg-sand/50 border border-indigo/5 flex items-center justify-center shrink-0 text-xl overflow-hidden">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo/5 bg-sand/50 text-xl">
           {item.leading}
         </div>
       ) : null}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-charcoal truncate">{item.title}</p>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-serif text-base font-black text-charcoal">
+          {item.title}
+        </p>
         {item.subtitle ? (
-          <p className="text-[10px] text-charcoal/40 font-semibold mt-0.5 truncate">
+          <p className="mt-0.5 truncate text-[10px] font-semibold text-charcoal/40">
             {item.subtitle}
           </p>
         ) : null}
       </div>
-      <Badge status={item.active ? "active" : "inactive"} size="sm" className="hidden sm:inline-flex">
+      <Badge tone={item.active ? "success" : "neutral"} size="sm" className="hidden sm:inline-flex">
         {item.active ? "Active" : "Inactive"}
       </Badge>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex shrink-0 items-center gap-1.5">
         {item.trailing}
         {onEditRequest ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onEditRequest(item.id)}
-            className="p-2 bg-indigo/5 hover:bg-indigo/10 text-charcoal/40 hover:text-indigo rounded-lg transition-all cursor-pointer"
             aria-label={`Edit ${item.title}`}
+            className="px-2"
           >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
         ) : null}
         <Switch
           checked={item.active}
@@ -415,14 +427,16 @@ function TaxonomyListRow({
           accent="terracotta"
           aria-label={`Toggle ${item.title}`}
         />
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onDeleteRequest(item.id, item.title)}
-          className="p-2 bg-indigo/5 hover:bg-rose-500/10 text-charcoal/40 hover:text-rose-500 rounded-lg transition-all cursor-pointer"
           aria-label={`Delete ${item.title}`}
+          className="px-2 text-charcoal/40 hover:text-rose-500"
         >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
       </div>
     </div>
   );
@@ -440,63 +454,69 @@ function TaxonomyCard({
   onEditRequest?: (id: string) => void;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-indigo/10 bg-cream/40 p-4 flex flex-col gap-3 transition-colors",
-        !item.active && "opacity-70"
-      )}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex items-start gap-3">
-          {item.leading ? (
-            <div className="w-10 h-10 rounded-xl bg-white border border-indigo/5 flex items-center justify-center shrink-0 text-lg overflow-hidden">
-              {item.leading}
-            </div>
-          ) : null}
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-charcoal truncate">{item.title}</p>
-            {item.subtitle ? (
-              <p className="text-[10px] text-charcoal/40 font-semibold mt-0.5">
-                {item.subtitle}
-              </p>
+    <AdminCard
+      accent={item.active ? "terracotta" : "gold"}
+      interactive={false}
+      footer={
+        <>
+          <div className="flex min-w-0 items-center gap-1.5">
+            {item.trailing}
+            {onEditRequest ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onEditRequest(item.id)}
+                aria-label={`Edit ${item.title}`}
+                className="px-2"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
             ) : null}
+            <Switch
+              checked={item.active}
+              onCheckedChange={() => onToggle(item.id, item.active)}
+              size="sm"
+              accent="terracotta"
+              aria-label={`Toggle ${item.title}`}
+            />
           </div>
-        </div>
-        <Badge status={item.active ? "active" : "inactive"} size="sm">
-          {item.active ? "Active" : "Inactive"}
-        </Badge>
-      </div>
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-indigo/5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          {item.trailing}
-          {onEditRequest ? (
-            <button
-              type="button"
-              onClick={() => onEditRequest(item.id)}
-              className="p-2 hover:bg-indigo/10 text-charcoal/40 hover:text-indigo rounded-lg transition-all cursor-pointer"
-              aria-label={`Edit ${item.title}`}
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          ) : null}
-          <Switch
-            checked={item.active}
-            onCheckedChange={() => onToggle(item.id, item.active)}
+          <Button
+            type="button"
+            variant="ghost"
             size="sm"
-            accent="terracotta"
-            aria-label={`Toggle ${item.title}`}
-          />
+            onClick={() => onDeleteRequest(item.id, item.title)}
+            aria-label={`Delete ${item.title}`}
+            className="px-2 text-charcoal/40 hover:text-rose-500"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </>
+      }
+    >
+      <div className="flex items-start gap-3">
+        {item.leading ? (
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo/5 bg-sand/40 text-lg">
+            {item.leading}
+          </div>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="truncate font-serif text-lg font-black text-charcoal">
+              {item.title}
+            </h3>
+            <Badge tone={item.active ? "success" : "neutral"} size="sm">
+              {item.active ? "Active" : "Inactive"}
+            </Badge>
+          </div>
+          {item.subtitle ? (
+            <p className="mt-1 text-[11px] font-semibold leading-relaxed text-charcoal/45">
+              {item.subtitle}
+            </p>
+          ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => onDeleteRequest(item.id, item.title)}
-          className="p-2 hover:bg-rose-500/10 text-charcoal/40 hover:text-rose-500 rounded-lg transition-all cursor-pointer"
-          aria-label={`Delete ${item.title}`}
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
       </div>
-    </div>
+    </AdminCard>
   );
 }
 

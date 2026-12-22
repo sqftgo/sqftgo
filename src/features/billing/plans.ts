@@ -59,6 +59,17 @@ export function getPartnerPlan(id: string): PartnerPlan | undefined {
   return PARTNER_PLANS.find((p) => p.id === id);
 }
 
+/** One-time buyer contact unlock pack (+5 inquiries). Amounts in paise. */
+export const BUYER_CONTACT_CREDIT_PACK = {
+  id: "contact-pack-5",
+  name: "5 Extra Contacts",
+  tagline: "Unlock 5 more property inquiries",
+  credits: 5,
+  amountPaise: 19_900, // ₹199
+  currency: "INR" as const,
+  freeLimit: 3,
+};
+
 export function formatPlanPrice(amountPaise: number): string {
   const rupees = amountPaise / 100;
   return new Intl.NumberFormat("en-IN", {

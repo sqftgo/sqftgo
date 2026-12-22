@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/lib/icons/lucide";
 import { formatIndianCurrency } from "@/lib/format";
 
 export function HomeHighlightedProjects() {

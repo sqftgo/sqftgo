@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { X, AlertTriangle } from "lucide-react";
+import { X, AlertTriangle } from "@/lib/icons/lucide";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "./Button";
 import { cn } from "@/lib/cn";

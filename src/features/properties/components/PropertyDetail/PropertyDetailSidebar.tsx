@@ -5,7 +5,7 @@ import type { Property } from "@/types";
 import { InquiryForm } from "@/features/inquiries";
 import { VisitBookingForm } from "@/features/visits";
 import { formatIndianCurrency } from "@/lib/format";
-import { Phone, X } from "lucide-react";
+import { Phone, X } from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface PropertyDetailSidebarProps {

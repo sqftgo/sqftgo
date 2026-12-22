@@ -2,8 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@/lib/icons/lucide";
 
 import { SignupPrompt } from "@/components/shared/SignupPrompt";
 import { useApp } from "@/context/AppContext";
@@ -24,6 +25,7 @@ function isPublicActive(property: Property | null | undefined): property is Prop
 }
 
 export default function PropertyDetailClient({ id }: PageProps) {
+  const router = useRouter();
   const { properties, favorites, toggleFavorite, propertiesLoading, propertiesReady } = useApp();
   const { isLoggedIn, sessionReady } = useAuth();
 
@@ -40,10 +42,12 @@ export default function PropertyDetailClient({ id }: PageProps) {
     (isPublicActive(detailQuery.data) ? detailQuery.data : null) ||
     (isPublicActive(fromList) ? fromList : null);
 
-  const waitingForList = !propertiesReady || propertiesLoading || !sessionReady;
+  const waitingForList = !propertiesReady || propertiesLoading;
   const waitingForDetail =
     detailQuery.isPending || (detailQuery.isFetching && detailQuery.data === undefined);
-  const loading = !property && (waitingForDetail || (waitingForList && !detailQuery.isFetched));
+  const loading =
+    !sessionReady ||
+    (!property && (waitingForDetail || (waitingForList && !detailQuery.isFetched)));
 
   if (loading) {
     return (
@@ -100,9 +104,18 @@ export default function PropertyDetailClient({ id }: PageProps) {
             <p className="mt-3 text-sm text-charcoal/70">
               Sign up to see the full listing. Dealer phone numbers are not shown.
             </p>
+            <Link
+              href="/listings"
+              className="mt-4 inline-flex text-sm font-bold text-indigo hover:text-terracotta transition-colors"
+            >
+              Back to listings
+            </Link>
           </div>
         </div>
-        <SignupPrompt nextPath={`/property/${id}`} />
+        <SignupPrompt
+          nextPath={`/property/${id}`}
+          onClose={() => router.push("/listings")}
+        />
       </div>
     );
   }

@@ -2,15 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Archive,
   CheckCircle2,
   MessageSquare,
   Plus,
-  Search,
   Send,
-  X,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { messageService } from "@/services";
 import type { MessageThread, MessageThreadDetail } from "@/types";
 import {
@@ -19,16 +18,46 @@ import {
   Badge,
   Button,
   TextInput,
+  TextArea,
+  FormField,
+  Dialog,
   PageLoader,
   EmptyState,
   Alert,
+  SearchInput,
+  GlobalLoading,
 } from "@/components/ui";
+import { DashboardPage } from "@/components/layout/DashboardPage";
 import { useApp } from "@/context/AppContext";
 import { cn } from "@/lib/cn";
 
 type StatusFilter = "all" | "open" | "resolved";
 
+const LANES: Array<{ id: StatusFilter; label: string; description: string }> = [
+  { id: "all", label: "All", description: "Every thread" },
+  { id: "open", label: "Open", description: "Needs reply" },
+  { id: "resolved", label: "Resolved", description: "Closed tickets" },
+];
+
+function parseLane(value: string | null): StatusFilter {
+  if (value === "open" || value === "resolved") return value;
+  return "all";
+}
+
 export default function AdminMessagesPage() {
+  return (
+    <React.Suspense fallback={<PageLoader label="Loading messages…" />}>
+      <MessagesContent />
+    </React.Suspense>
+  );
+}
+
+function MessagesContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const statusFilter = parseLane(searchParams.get("lane"));
+
   const { sessionReady, isLoggedIn } = useApp();
   const [threads, setThreads] = useState<MessageThread[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -39,7 +68,6 @@ export default function AdminMessagesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [composeOpen, setComposeOpen] = useState(false);
   const [compose, setCompose] = useState({
     participantEmail: "",
@@ -47,6 +75,14 @@ export default function AdminMessagesPage() {
     body: "",
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const setLane = (next: StatusFilter) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "all") params.delete("lane");
+    else params.set("lane", next);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   const refresh = useCallback(async () => {
     const rows = await messageService.listThreads({ kind: "support" });
@@ -111,6 +147,17 @@ export default function AdminMessagesPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [detail?.messages.length]);
 
+  const counts = useMemo(
+    () => ({
+      all: threads.length,
+      open: threads.filter((t) => t.status === "open").length,
+      resolved: threads.filter(
+        (t) => t.status === "resolved" || t.status === "archived"
+      ).length,
+    }),
+    [threads]
+  );
+
   const filteredThreads = useMemo(() => {
     const q = search.trim().toLowerCase();
     return threads.filter((t) => {
@@ -129,7 +176,6 @@ export default function AdminMessagesPage() {
   }, [threads, search, statusFilter]);
 
   const selectedThread = threads.find((t) => t.id === selectedId) ?? null;
-  const openCount = threads.filter((t) => t.status === "open").length;
 
   const handleReply = async (resolve: boolean) => {
     if (!selectedId || !reply.trim() || busy) return;
@@ -192,10 +238,6 @@ export default function AdminMessagesPage() {
     }
   };
 
-  if (!sessionReady || loading) {
-    return <PageLoader label="Loading support messages..." />;
-  }
-
   const otherParticipant =
     selectedThread?.participants.find((p) => p.role !== "admin") ??
     selectedThread?.participants[0];
@@ -203,318 +245,360 @@ export default function AdminMessagesPage() {
     selectedThread?.status === "resolved" || selectedThread?.status === "archived";
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto h-full">
+    <DashboardPage className="flex min-h-0 flex-col space-y-6 pb-8">
       <DashboardPageHeader
+        eyebrow="Workspace"
         title="Messages"
-        description={`${openCount} open support conversation${openCount === 1 ? "" : "s"}`}
+        description="Support conversations with buyers, dealers, and service providers."
         actions={
           <Button variant="primary" size="sm" onClick={() => setComposeOpen(true)}>
-            <Plus className="w-4 h-4" /> New Ticket
+            <Plus className="h-4 w-4" /> New Ticket
           </Button>
         }
       />
+
+      <div
+        className="grid grid-cols-3 gap-1 rounded-[1.35rem] border border-indigo/10 bg-white p-1.5 shadow-sm"
+        role="tablist"
+        aria-label="Message status"
+      >
+        {LANES.map((item) => {
+          const active = statusFilter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setLane(item.id)}
+              className={cn(
+                "rounded-[1.1rem] px-3 py-3 text-left transition-colors active:scale-[0.99]",
+                active
+                  ? "bg-terracotta text-white shadow-md shadow-terracotta/20"
+                  : "text-charcoal/60 hover:bg-cream/80 hover:text-charcoal"
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-black uppercase tracking-wider">
+                  {item.label}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums",
+                    active ? "bg-white/15 text-white" : "bg-terracotta/10 text-terracotta"
+                  )}
+                >
+                  {counts[item.id]}
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "mt-1 text-[10px] font-semibold leading-snug",
+                  active ? "text-white/70" : "text-charcoal/40"
+                )}
+              >
+                {item.description}
+              </p>
+            </button>
+          );
+        })}
+      </div>
 
       {error ? (
         <Alert variant="danger" title={error} onDismiss={() => setError(null)} />
       ) : null}
 
-      <div className="bg-white border border-indigo/10 rounded-2xl shadow-sm overflow-hidden min-h-[560px] h-[calc(100vh-14rem)] flex flex-col lg:flex-row">
-        {/* Thread list */}
-        <aside className="w-full lg:w-80 xl:w-96 border-b lg:border-b-0 lg:border-r border-indigo/10 flex flex-col shrink-0 max-h-[40vh] lg:max-h-none">
-          <div className="p-4 border-b border-indigo/5 space-y-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-charcoal/35 pointer-events-none" />
-              <TextInput
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search conversations…"
-                className="pl-9 py-2 text-xs"
-                aria-label="Search conversations"
-              />
-            </div>
-            <div className="flex gap-1.5">
-              {(
-                [
-                  ["all", "All"],
-                  ["open", "Open"],
-                  ["resolved", "Resolved"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setStatusFilter(value)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer",
-                    statusFilter === value
-                      ? "bg-terracotta text-white"
-                      : "bg-indigo/5 text-charcoal/50 hover:bg-indigo/10"
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+      <div className="flex flex-col gap-3 rounded-[1.35rem] border border-indigo/10 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs font-semibold text-charcoal/50">
+          {counts.open} open · {filteredThreads.length} in this lane
+        </p>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search conversations…"
+          accent="terracotta"
+          containerClassName="w-full sm:w-64 flex-none min-w-0"
+        />
+      </div>
 
-          <div className="flex-1 overflow-y-auto">
-            {filteredThreads.length === 0 ? (
-              <div className="p-6">
+      {!sessionReady || loading ? (
+        <GlobalLoading label="Loading support messages…" />
+      ) : (
+        <div className="flex min-h-[520px] h-[min(640px,calc(100vh-22rem))] flex-col overflow-hidden rounded-[1.5rem] border border-indigo/10 bg-white shadow-[0_14px_32px_-26px_rgba(28,36,64,0.55)] lg:flex-row">
+          <aside className="flex max-h-[40vh] w-full shrink-0 flex-col border-b border-indigo/10 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r xl:w-96">
+            <div className="flex-1 overflow-y-auto">
+              {filteredThreads.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={<MessageSquare className="h-8 w-8 text-terracotta/40" />}
+                    title="No conversations"
+                    description="No support threads match this lane."
+                  />
+                </div>
+              ) : (
+                filteredThreads.map((msg) => {
+                  const other =
+                    msg.participants.find((p) => p.role !== "admin") ?? msg.participants[0];
+                  const resolved =
+                    msg.status === "resolved" || msg.status === "archived";
+                  const active = msg.id === selectedId;
+                  return (
+                    <button
+                      key={msg.id}
+                      type="button"
+                      onClick={() => setSelectedId(msg.id)}
+                      className={cn(
+                        "w-full cursor-pointer border-b border-indigo/5 px-4 py-3.5 text-left transition-colors",
+                        active
+                          ? "border-l-2 border-l-terracotta bg-terracotta/8"
+                          : "border-l-2 border-l-transparent hover:bg-sand/40"
+                      )}
+                    >
+                      <div className="flex items-start gap-3">
+                        <Avatar
+                          name={other?.name ?? msg.subject}
+                          size="sm"
+                          tone="indigo"
+                          className="mt-0.5 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-xs font-bold text-charcoal">
+                              {other?.name ?? "Participant"}
+                            </p>
+                            <span className="shrink-0 text-[9px] font-semibold text-charcoal/35">
+                              {new Date(msg.lastMessageAt).toLocaleDateString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                              })}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[10px] font-black uppercase tracking-wide text-charcoal/45">
+                            {msg.subject}
+                          </p>
+                          <p className="mt-1 truncate text-[11px] font-semibold text-charcoal/50">
+                            {msg.lastMessage}
+                          </p>
+                          <div className="mt-2">
+                            <Badge tone={resolved ? "success" : "warning"} size="sm">
+                              {resolved ? "Resolved" : "Open"}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-cream/30">
+            {!selectedThread ? (
+              <div className="flex flex-1 items-center justify-center p-8">
                 <EmptyState
-                  icon={<MessageSquare className="w-5 h-5" />}
-                  title="No conversations"
-                  description="No support threads match your filters."
+                  icon={<MessageSquare className="h-8 w-8 text-terracotta/40" />}
+                  title="Select a conversation"
+                  description="Choose a support thread from the list to view and reply."
                 />
               </div>
             ) : (
-              filteredThreads.map((msg) => {
-                const other =
-                  msg.participants.find((p) => p.role !== "admin") ?? msg.participants[0];
-                const resolved = msg.status === "resolved" || msg.status === "archived";
-                const active = msg.id === selectedId;
-                return (
-                  <button
-                    key={msg.id}
-                    type="button"
-                    onClick={() => setSelectedId(msg.id)}
-                    className={cn(
-                      "w-full text-left px-4 py-3.5 border-b border-indigo/5 transition-colors cursor-pointer",
-                      active ? "bg-terracotta/8 border-l-2 border-l-terracotta" : "hover:bg-sand/40 border-l-2 border-l-transparent"
-                    )}
-                  >
-                    <div className="flex items-start gap-3">
-                      <Avatar
-                        name={other?.name ?? msg.subject}
-                        size="sm"
-                        tone="indigo"
-                        className="shrink-0 mt-0.5"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-bold text-charcoal truncate">
-                            {other?.name ?? "Participant"}
-                          </p>
-                          <span className="text-[9px] text-charcoal/35 font-semibold shrink-0">
-                            {new Date(msg.lastMessageAt).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                            })}
-                          </span>
-                        </div>
-                        <p className="text-[10px] font-black text-charcoal/45 uppercase tracking-wide truncate mt-0.5">
-                          {msg.subject}
-                        </p>
-                        <p className="text-[11px] text-charcoal/50 font-semibold truncate mt-1">
-                          {msg.lastMessage}
-                        </p>
-                        <div className="mt-2">
-                          <Badge status={resolved ? "active" : "pending"} size="sm">
-                            {resolved ? "Resolved" : "Open"}
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </aside>
-
-        {/* Conversation pane */}
-        <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-cream/30">
-          {!selectedThread ? (
-            <div className="flex-1 flex items-center justify-center p-8">
-              <EmptyState
-                icon={<MessageSquare className="w-5 h-5" />}
-                title="Select a conversation"
-                description="Choose a support thread from the list to view and reply."
-              />
-            </div>
-          ) : (
-            <>
-              <div className="px-4 sm:px-5 py-4 border-b border-indigo/10 bg-white flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Avatar
-                    name={otherParticipant?.name ?? selectedThread.subject}
-                    size="md"
-                    tone="indigo"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-charcoal truncate">
-                      {otherParticipant?.name ?? "Participant"}
-                    </p>
-                    <p className="text-[10px] text-charcoal/40 font-semibold truncate">
-                      {otherParticipant?.email ?? ""} · {selectedThread.subject}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge status={isResolved ? "active" : "pending"} size="sm">
-                    {isResolved ? "Resolved" : "Open"}
-                  </Badge>
-                  {!isResolved ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleResolveOnly()}
-                      className="hidden sm:inline-flex"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Resolve
-                    </Button>
-                  ) : (
-                    <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-charcoal/40 uppercase tracking-wider">
-                      <Archive className="w-3 h-3" /> Closed
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-                {detailLoading && !detail ? (
-                  <PageLoader label="Loading thread…" />
-                ) : (
-                  (detail?.messages ?? []).map((m) => {
-                    const sender = detail?.participants.find((p) => p.id === m.senderId);
-                    const isAdmin = sender?.role === "admin";
-                    return (
-                      <div
-                        key={m.id}
-                        className={cn(
-                          "flex",
-                          isAdmin ? "justify-end" : "justify-start"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "max-w-[85%] sm:max-w-[70%] rounded-2xl px-4 py-3 shadow-sm",
-                            isAdmin
-                              ? "bg-terracotta text-white rounded-br-md"
-                              : "bg-white border border-indigo/10 text-charcoal rounded-bl-md"
-                          )}
-                        >
-                          <p
-                            className={cn(
-                              "text-[9px] font-black uppercase tracking-wider mb-1",
-                              isAdmin ? "text-white/70" : "text-charcoal/40"
-                            )}
-                          >
-                            {m.senderName}
-                          </p>
-                          <p className="text-sm font-semibold leading-relaxed whitespace-pre-wrap">
-                            {m.body}
-                          </p>
-                          <p
-                            className={cn(
-                              "text-[9px] font-semibold mt-2",
-                              isAdmin ? "text-white/55" : "text-charcoal/30"
-                            )}
-                          >
-                            {new Date(m.createdAt).toLocaleString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-
-              {!isResolved ? (
-                <div className="p-4 border-t border-indigo/10 bg-white shrink-0">
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <TextInput
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          void handleReply(false);
-                        }
-                      }}
-                      placeholder="Type your reply…"
-                      className="flex-1"
-                      aria-label="Reply message"
+              <>
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-indigo/10 bg-white px-4 py-4 sm:px-5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar
+                      name={otherParticipant?.name ?? selectedThread.subject}
+                      size="md"
+                      tone="indigo"
                     />
-                    <div className="flex gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={busy || !reply.trim()}
-                        onClick={() => void handleReply(false)}
-                      >
-                        <Send className="w-3.5 h-3.5" /> Send
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={busy || !reply.trim()}
-                        onClick={() => void handleReply(true)}
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Send & Resolve
-                      </Button>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-charcoal">
+                        {otherParticipant?.name ?? "Participant"}
+                      </p>
+                      <p className="truncate text-[10px] font-semibold text-charcoal/40">
+                        {otherParticipant?.email ?? ""} · {selectedThread.subject}
+                      </p>
                     </div>
                   </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge tone={isResolved ? "success" : "warning"} size="sm">
+                      {isResolved ? "Resolved" : "Open"}
+                    </Badge>
+                    {!isResolved ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void handleResolveOnly()}
+                        className="hidden sm:inline-flex"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Resolve
+                      </Button>
+                    ) : (
+                      <span className="hidden items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-charcoal/40 sm:inline-flex">
+                        <Archive className="h-3 w-3" /> Closed
+                      </span>
+                    )}
+                  </div>
                 </div>
-              ) : (
-                <div className="px-5 py-3 border-t border-indigo/10 bg-sand/30 text-[11px] font-semibold text-charcoal/45 shrink-0">
-                  This conversation is resolved. Open a new ticket to continue the discussion.
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
 
-      {composeOpen ? (
-        <div className="fixed inset-0 z-50 bg-charcoal/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-indigo/10 w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif font-black text-lg text-indigo">New Support Ticket</h3>
-              <button
-                type="button"
-                onClick={() => setComposeOpen(false)}
-                className="p-1.5 rounded-full hover:bg-sand/40 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <TextInput
-              value={compose.participantEmail}
-              onChange={(e) => setCompose({ ...compose, participantEmail: e.target.value })}
-              placeholder="User/broker email"
-            />
-            <TextInput
-              value={compose.subject}
-              onChange={(e) => setCompose({ ...compose, subject: e.target.value })}
-              placeholder="Subject"
-            />
-            <textarea
-              value={compose.body}
-              onChange={(e) => setCompose({ ...compose, body: e.target.value })}
-              rows={4}
-              placeholder="Message..."
-              className="w-full border border-indigo/10 rounded-xl px-3 py-2 text-sm font-medium bg-cream/40 focus:outline-none focus:ring-2 focus:ring-terracotta/30"
-            />
+                <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+                  {detailLoading && !detail ? (
+                    <PageLoader label="Loading thread…" />
+                  ) : (
+                    (detail?.messages ?? []).map((m) => {
+                      const sender = detail?.participants.find((p) => p.id === m.senderId);
+                      const isAdmin = sender?.role === "admin";
+                      return (
+                        <div
+                          key={m.id}
+                          className={cn("flex", isAdmin ? "justify-end" : "justify-start")}
+                        >
+                          <div
+                            className={cn(
+                              "max-w-[85%] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[70%]",
+                              isAdmin
+                                ? "rounded-br-md bg-terracotta text-white"
+                                : "rounded-bl-md border border-indigo/10 bg-white text-charcoal"
+                            )}
+                          >
+                            <p
+                              className={cn(
+                                "mb-1 text-[9px] font-black uppercase tracking-wider",
+                                isAdmin ? "text-white/70" : "text-charcoal/40"
+                              )}
+                            >
+                              {m.senderName}
+                            </p>
+                            <p className="whitespace-pre-wrap text-sm font-semibold leading-relaxed">
+                              {m.body}
+                            </p>
+                            <p
+                              className={cn(
+                                "mt-2 text-[9px] font-semibold",
+                                isAdmin ? "text-white/55" : "text-charcoal/30"
+                              )}
+                            >
+                              {new Date(m.createdAt).toLocaleString("en-IN", {
+                                day: "numeric",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {!isResolved ? (
+                  <div className="shrink-0 border-t border-indigo/10 bg-white p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                      <TextInput
+                        value={reply}
+                        onChange={(e) => setReply(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            void handleReply(false);
+                          }
+                        }}
+                        placeholder="Type your reply…"
+                        className="flex-1"
+                        aria-label="Reply message"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy || !reply.trim()}
+                          onClick={() => void handleReply(false)}
+                        >
+                          <Send className="h-3.5 w-3.5" /> Send
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={busy || !reply.trim()}
+                          onClick={() => void handleReply(true)}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Send & Resolve
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="shrink-0 border-t border-indigo/10 bg-sand/30 px-5 py-3 text-[11px] font-semibold text-charcoal/45">
+                    This conversation is resolved. Open a new ticket to continue.
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      <Dialog
+        open={composeOpen}
+        onClose={() => {
+          if (!busy) setComposeOpen(false);
+        }}
+        title="New Support Ticket"
+        description="Start a conversation with a user or dealer by email."
+        className="max-w-md"
+        footer={
+          <div className="flex justify-end gap-2">
             <Button
-              variant="primary"
-              size="md"
-              className="w-full"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setComposeOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               disabled={busy}
               onClick={() => void handleCompose()}
             >
               Create Ticket
             </Button>
           </div>
+        }
+      >
+        <div className="space-y-3">
+          <FormField label="Participant email" required>
+            <TextInput
+              value={compose.participantEmail}
+              onChange={(e) =>
+                setCompose({ ...compose, participantEmail: e.target.value })
+              }
+              placeholder="user@example.com"
+            />
+          </FormField>
+          <FormField label="Subject" required>
+            <TextInput
+              value={compose.subject}
+              onChange={(e) => setCompose({ ...compose, subject: e.target.value })}
+              placeholder="Subject"
+            />
+          </FormField>
+          <FormField label="Message" required>
+            <TextArea
+              value={compose.body}
+              onChange={(e) => setCompose({ ...compose, body: e.target.value })}
+              rows={4}
+              placeholder="Message…"
+              className="resize-none"
+            />
+          </FormField>
         </div>
-      ) : null}
-    </div>
+      </Dialog>
+    </DashboardPage>
   );
 }

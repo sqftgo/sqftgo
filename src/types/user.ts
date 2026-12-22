@@ -31,6 +31,10 @@ export interface AdminUser {
   listingStatus?: ListerStatus;
   listingVerifiedAt?: string | null;
   listingSlotsPurchased?: number;
+  contactCreditsFreeLimit?: number;
+  contactCreditsBonus?: number;
+  contactCreditsUsed?: number;
+  contactCreditsRemaining?: number;
 }
 
 /** @deprecated Use AdminUser */

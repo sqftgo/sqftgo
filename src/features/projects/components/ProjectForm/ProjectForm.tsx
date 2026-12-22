@@ -16,7 +16,7 @@ import {
   Check,
   ArrowLeft,
   Building2,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   handleClientError,
@@ -39,6 +39,11 @@ import {
   configurationOptionsForTypes,
   sizeFieldCopy,
 } from "@/features/projects/lib/inventoryOptions";
+import {
+  projectDraftAccuracyErrors,
+  projectPublishAccuracyErrors,
+} from "@/lib/project-listing-accuracy";
+import { ROUTES } from "@/constants/routes";
 
 export type { ProjectFormProps, ProjectFormValues } from "./types";
 
@@ -117,36 +122,37 @@ export function ProjectForm({
   };
 
   const validateForStatus = (status: ProjectFormValues["status"]): string | null => {
-    if (form.title.trim().length < 3) return "Title must be at least 3 characters";
-    if (!form.city.trim()) return "City is required";
-    if (form.locality.trim().length < 2) return "Locality is required";
-    if (form.description.trim().length < 1) return "Description is required";
-    if (form.propertyTypes.length < 1) return "Select at least one property type";
-    if (form.contactName.trim().length < 1) return "Contact name is required";
-    if (form.contactPhone.trim().length < 5) return "Contact phone is required";
-    if (
-      form.priceFrom != null &&
-      form.priceTo != null &&
-      form.priceFrom > form.priceTo
-    ) {
-      return "Price “to” must be ≥ price “from”";
-    }
-    if (form.sizeFrom != null && form.sizeTo != null && form.sizeFrom > form.sizeTo) {
-      return "Size “to” must be ≥ size “from”";
-    }
-    if (status === "Pending Review" && form.images.length < 1) {
-      return "Add at least one image before submitting for review";
-    }
-    return null;
+    const errors =
+      status === "Pending Review"
+        ? projectPublishAccuracyErrors(form)
+        : projectDraftAccuracyErrors(form);
+    return errors[0] ?? null;
   };
 
+  const publishReady = projectPublishAccuracyErrors(form).length === 0;
+
   const canNext = [
-    Boolean(form.title && form.description && form.contactName && form.contactPhone),
-    Boolean(form.city && form.locality && form.propertyTypes.length > 0),
+    Boolean(
+      form.title.trim().length >= 3 &&
+        form.description.trim().length >= 40 &&
+        form.contactName.trim() &&
+        form.contactPhone.trim().length >= 5
+    ),
+    Boolean(
+      form.city &&
+        form.locality.trim().length >= 2 &&
+        form.propertyTypes.length > 0 &&
+        form.configurations.length > 0 &&
+        form.ownershipRole &&
+        form.lifecycle
+    ),
+    Boolean(
+      (form.priceFrom != null || form.priceTo != null) &&
+        (form.possessionDate || form.launchDate)
+    ),
     true,
-    true,
-    true,
-    true,
+    form.images.some((url) => url.startsWith("http")),
+    publishReady,
   ][step];
 
   const runSubmit = async (status: "Draft" | "Pending Review") => {
@@ -162,12 +168,12 @@ export function ProjectForm({
       await onSubmit({ ...form, status });
       if (mode === "create") {
         setSubmitted(status === "Draft" ? "draft" : "published");
-        setTimeout(() => router.push("/dealer/dashboard/projects"), 2000);
+        setTimeout(() => router.push(ROUTES.dealerProjects), 2000);
       } else {
         setSaved(true);
         setTimeout(() => {
           setSaved(false);
-          router.push("/dealer/dashboard/projects");
+          router.push(ROUTES.dealerProjects);
         }, 1500);
       }
     } catch (e) {
@@ -406,8 +412,8 @@ export function ProjectForm({
                       type="button"
                       variant="primary"
                       size="sm"
-                      disabled={saving || uploading}
-                      onClick={() => void runSubmit("Pending Review")}
+                      disabled={saving || uploading || !publishReady}
+                      onClick={() => publishReady && void runSubmit("Pending Review")}
                       className="bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/15"
                     >
                       <Send className="w-4 h-4" /> Submit Project
@@ -516,8 +522,8 @@ export function ProjectForm({
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={saving || uploading}
-                  onClick={() => void runSubmit("Pending Review")}
+                  disabled={saving || uploading || !publishReady}
+                  onClick={() => publishReady && void runSubmit("Pending Review")}
                 >
                   <Send className="w-4 h-4" /> Save & Submit
                 </Button>

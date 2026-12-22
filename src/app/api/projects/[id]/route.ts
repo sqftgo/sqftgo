@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hasServiceRoleKey, hasSupabaseEnv } from "@/lib/supabase/env";
 import { mapProjectRow, mapProjectUpdateToPatch, toUiProjectStatus } from "@/lib/mappers/project";
 import { requireActiveCity } from "@/lib/server/active-city";
+import { projectPublishAccuracyErrors } from "@/lib/project-listing-accuracy";
 import { projectUpdateSchema, zodErrorMessage } from "@/lib/validation/project";
 import type { Project } from "@/types";
 import type { ProjectRow } from "@/types/database";
@@ -94,10 +95,33 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 
   const nextStatus = updates.status ?? toUiProjectStatus(row.status);
-  const nextImages =
-    updates.images !== undefined ? updates.images : row.images ?? [];
-  if (nextStatus === "Pending Review" && nextImages.length < 1) {
-    return jsonError("At least one image is required before submitting for review", 400);
+  if (!isAdmin && nextStatus !== "Draft") {
+    const merged = mapProjectRow(row);
+    const accuracyErrors = projectPublishAccuracyErrors({
+      ...merged,
+      ...updates,
+      title: updates.title ?? merged.title,
+      description: updates.description ?? merged.description,
+      city: updates.city ?? merged.city,
+      locality: updates.locality ?? merged.locality,
+      ownershipRole: updates.ownershipRole ?? merged.ownershipRole,
+      lifecycle: updates.lifecycle ?? merged.lifecycle,
+      propertyTypes: updates.propertyTypes ?? merged.propertyTypes,
+      configurations: updates.configurations ?? merged.configurations,
+      priceFrom: updates.priceFrom !== undefined ? updates.priceFrom : merged.priceFrom,
+      priceTo: updates.priceTo !== undefined ? updates.priceTo : merged.priceTo,
+      sizeFrom: updates.sizeFrom !== undefined ? updates.sizeFrom : merged.sizeFrom,
+      sizeTo: updates.sizeTo !== undefined ? updates.sizeTo : merged.sizeTo,
+      images: updates.images ?? merged.images,
+      contactName: updates.contactName ?? merged.contactName,
+      contactPhone: updates.contactPhone ?? merged.contactPhone,
+      possessionDate:
+        updates.possessionDate !== undefined ? updates.possessionDate : merged.possessionDate,
+      launchDate: updates.launchDate !== undefined ? updates.launchDate : merged.launchDate,
+    });
+    if (accuracyErrors.length > 0) {
+      return jsonError(accuracyErrors[0], 400);
+    }
   }
 
   if (updates.city !== undefined) {

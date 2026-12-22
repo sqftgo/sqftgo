@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check } from "@/lib/icons/lucide";
 import type { FormState } from "../types";
 
 type AmenitiesStepProps = {

@@ -27,8 +27,13 @@ import {
   Check,
   ArrowLeft,
   X,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  hasMapCoordinates,
+  isResidentialPropertyType,
+  listingPublishAccuracyErrors,
+} from "@/lib/property-listing-accuracy";
 import { uploadPropertyImage } from "@/lib/uploads/propertyImage";
 import { CREATE_STEPS, PURPOSES, STATUSES, labelClassName, selectBtnClass } from "./constants";
 import {
@@ -54,12 +59,19 @@ export function PropertyForm({
   returnPath = "/dealer/dashboard/properties",
 }: PropertyFormProps) {
   const router = useRouter();
-  const { amenities } = useApp();
+  const { amenities, categories } = useApp();
   const { cityOptionsWithoutAll, findLocation, locationsReady } = useActiveCities();
   const amenityOptions = useMemo(() => {
     const live = amenities.filter((a) => a.active).map((a) => a.name);
     return live.length > 0 ? live : [...AMENITY_FALLBACK];
   }, [amenities]);
+  const typeOptions = useMemo(() => {
+    const live = categories
+      .filter((c) => c.active)
+      .map((c) => c.name)
+      .filter((name) => (PROPERTY_TYPES as readonly string[]).includes(name));
+    return live.length > 0 ? live : [...PROPERTY_TYPES];
+  }, [categories]);
   const [step, setStep] = useState(0);
   const [submitted, setSubmitted] = useState<"draft" | "published" | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -121,8 +133,63 @@ export function PropertyForm({
     );
   };
 
+  const moveImage = (index: number, direction: -1 | 1) => {
+    const next = index + direction;
+    if (next < 0 || next >= form.images.length) return;
+    const images = [...form.images];
+    const [item] = images.splice(index, 1);
+    images.splice(next, 0, item);
+    set("images", images);
+  };
+
+  const setCoverImage = (index: number) => {
+    if (index <= 0 || index >= form.images.length) return;
+    const images = [...form.images];
+    const [item] = images.splice(index, 1);
+    images.unshift(item);
+    set("images", images);
+  };
+
+  const reorderImages = (fromIndex: number, toIndex: number) => {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= form.images.length ||
+      toIndex >= form.images.length
+    ) {
+      return;
+    }
+    const images = [...form.images];
+    const [item] = images.splice(fromIndex, 1);
+    images.splice(toIndex, 0, item);
+    set("images", images);
+  };
+
+  const nearbyComplete = Boolean(
+    form.nearbyHospital.trim() && form.nearbySchool.trim() && form.nearbyTransportation.trim()
+  );
+  const pinComplete = hasMapCoordinates({
+    latitude: form.latitude !== "" ? Number(form.latitude) : null,
+    longitude: form.longitude !== "" ? Number(form.longitude) : null,
+  });
+  const residential = isResidentialPropertyType(form.type);
+  const residentialSpecsOk =
+    !residential ||
+    (Boolean(parseInt(form.bhk, 10)) && Boolean(parseInt(form.bathrooms, 10)));
+  const photosOk = form.images.some((url) => url.startsWith("http"));
+  const publishReady =
+    listingPublishAccuracyErrors(toSubmitData(form, "Pending Review")).length === 0;
+
   const handleCreateSubmit = async (status: "Draft" | "Pending Review" = "Pending Review") => {
     if (saving) return;
+    if (status !== "Draft" && !publishReady) {
+      setSubmitError(
+        listingPublishAccuracyErrors(toSubmitData(form, "Pending Review"))[0] ??
+          "Complete all Property Profile fields before publishing."
+      );
+      return;
+    }
     setSubmitError(null);
     setSaving(true);
     try {
@@ -136,12 +203,16 @@ export function PropertyForm({
     }
   };
 
-  const nearbyComplete = Boolean(
-    form.nearbyHospital.trim() && form.nearbySchool.trim() && form.nearbyTransportation.trim()
-  );
-
   const handleEditSave = async () => {
-    if (!nearbyComplete || saving) return;
+    if (saving) return;
+    const nextStatus = form.status === "Draft" ? "Draft" : form.status;
+    if (nextStatus !== "Draft" && !publishReady) {
+      setSubmitError(
+        listingPublishAccuracyErrors(toSubmitData(form, nextStatus))[0] ??
+          "Complete all Property Profile fields before saving."
+      );
+      return;
+    }
     setSubmitError(null);
     setSaving(true);
     try {
@@ -159,46 +230,55 @@ export function PropertyForm({
   };
 
   const canNext = [
-    form.title && form.type && form.description,
-    form.city && form.locality && form.size && nearbyComplete,
-    form.price,
+    Boolean(form.title.trim() && form.type && form.description.trim().length >= 40),
+    Boolean(
+      form.city &&
+        form.locality.trim() &&
+        form.size &&
+        nearbyComplete &&
+        pinComplete &&
+        residentialSpecsOk
+    ),
+    Boolean(form.price && parseInt(form.price, 10) > 0),
     true,
-    true,
-    true,
+    photosOk,
+    publishReady,
   ][step];
 
   const previewProperty: Property = {
     id: initialProperty?.id || "preview-id",
     title: form.title || "Untitled Property",
-    price: parseInt(form.price) || 0,
+    price: parseInt(form.price, 10) || 0,
     type: form.type as Property["type"],
-    purpose: form.purpose as Property["purpose"],
-    bhk: parseInt(form.bhk) || undefined,
-    bathrooms: parseInt(form.bathrooms) || undefined,
-    parking: parseInt(form.parking) || undefined,
-    yearBuilt: parseInt(form.yearBuilt) || undefined,
+    purpose: (form.purpose === "buy" ? "sell" : form.purpose) as Property["purpose"],
+    bhk: parseInt(form.bhk, 10) || undefined,
+    bathrooms: parseInt(form.bathrooms, 10) || undefined,
+    parking: parseInt(form.parking, 10) || undefined,
+    yearBuilt: parseInt(form.yearBuilt, 10) || undefined,
     city: form.city,
     state: form.state,
-    country: "India",
+    country: form.country || "India",
     locality: form.locality || "Locality",
+    formattedAddress: form.formattedAddress || null,
+    placeId: form.placeId || null,
+    latitude: form.latitude !== "" ? Number(form.latitude) : null,
+    longitude: form.longitude !== "" ? Number(form.longitude) : null,
+    pinAdjusted: form.pinAdjusted,
     nearbyHospital: form.nearbyHospital.trim() || undefined,
     nearbySchool: form.nearbySchool.trim() || undefined,
     nearbyTransportation: form.nearbyTransportation.trim() || undefined,
-    size: parseInt(form.size) || 0,
+    size: parseInt(form.size, 10) || 0,
     furnished: form.furnished as Property["furnished"],
     description: form.description || "No description provided.",
     amenities: form.amenities,
-    images:
-      form.images.length > 0
-        ? form.images
-        : ["https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=400&q=80"],
+    images: form.images.length > 0 ? form.images : [],
     ownerName: initialProperty?.ownerName || "Dealer preview",
     ownerPhone: initialProperty?.ownerPhone || "+91 99000 99000",
     inquiryCount: initialProperty?.inquiryCount || 0,
     status: form.status,
     reraApproved: !!form.reraId,
     reraId: form.reraId || undefined,
-    featured: initialProperty?.featured ?? mode === "create",
+    featured: initialProperty?.featured ?? false,
   };
 
   const previewModal = (
@@ -396,7 +476,7 @@ export function PropertyForm({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -20 }}
                   >
-                    <BasicInfoStep form={form} set={set} />
+                    <BasicInfoStep form={form} set={set} typeOptions={typeOptions} />
                   </motion.div>
                 )}
 
@@ -455,6 +535,9 @@ export function PropertyForm({
                       handleFileUpload={handleFileUpload}
                       addImageUrl={addImageUrl}
                       removeImage={removeImage}
+                      moveImage={moveImage}
+                      setCoverImage={setCoverImage}
+                      reorderImages={reorderImages}
                     />
                   </motion.div>
                 )}
@@ -508,8 +591,8 @@ export function PropertyForm({
                       type="button"
                       variant="primary"
                       size="sm"
-                      onClick={() => nearbyComplete && void handleCreateSubmit("Pending Review")}
-                      disabled={!nearbyComplete || saving}
+                      onClick={() => publishReady && void handleCreateSubmit("Pending Review")}
+                      disabled={!publishReady || saving}
                       className="bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/15"
                     >
                       <Send className="w-4 h-4" /> Publish Listing
@@ -599,7 +682,7 @@ export function PropertyForm({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField label="Property Type">
                     <CustomSelect
-                      options={PROPERTY_TYPES.map((t) => ({ label: t, value: t }))}
+                      options={typeOptions.map((t) => ({ label: t, value: t }))}
                       value={form.type}
                       onChange={(val) => set("type", val)}
                       buttonClassName={selectBtnClass}
@@ -759,7 +842,7 @@ export function PropertyForm({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <FormField label="Price (Γé╣)" required>
+                  <FormField label="Price (₹)" required>
                     <TextInput
                       type="number"
                       value={form.price}
@@ -785,6 +868,46 @@ export function PropertyForm({
                     buttonClassName={selectBtnClass}
                   />
                 </FormField>
+
+                <FormField label="Monthly Maintenance (₹)">
+                  <TextInput
+                    type="number"
+                    value={form.maintenance}
+                    onChange={(e) => set("maintenance", e.target.value)}
+                    placeholder="Optional — shown on profile"
+                  />
+                </FormField>
+
+                {form.purpose === "rent" || form.purpose === "lease" ? (
+                  <FormField label="Security Deposit (₹)">
+                    <TextInput
+                      type="number"
+                      value={form.securityDeposit}
+                      onChange={(e) => set("securityDeposit", e.target.value)}
+                      placeholder="Optional — shown on profile"
+                    />
+                  </FormField>
+                ) : (
+                  <FormField label="Stamp Duty & Registration (₹)">
+                    <TextInput
+                      type="number"
+                      value={form.registrationFees}
+                      onChange={(e) => set("registrationFees", e.target.value)}
+                      placeholder="Optional — shown on profile"
+                    />
+                  </FormField>
+                )}
+
+                {form.purpose !== "rent" && form.purpose !== "lease" ? (
+                  <FormField label="GST / Taxes (₹)">
+                    <TextInput
+                      type="number"
+                      value={form.gst}
+                      onChange={(e) => set("gst", e.target.value)}
+                      placeholder="Optional — shown on profile"
+                    />
+                  </FormField>
+                ) : null}
               </div>
             </div>
 
@@ -826,67 +949,41 @@ export function PropertyForm({
               </div>
             </div>
 
-            <div className="bg-white/80 border border-indigo/10 rounded-3xl p-6 md:p-8 shadow-sm space-y-5 text-left">
-              <div>
-                <h3 className="text-base font-serif font-black text-indigo">SEO Options</h3>
-                <p className="text-charcoal/45 text-[10px] font-semibold mt-0.5">
-                  Customize metadata configurations for search rankings.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <FormField label="SEO Title">
-                  <TextInput
-                    value={form.seoTitle}
-                    onChange={(e) => set("seoTitle", e.target.value)}
-                    placeholder={form.title}
-                  />
-                </FormField>
-
-                <FormField label="SEO Description">
-                  <TextArea
-                    value={form.seoDescription}
-                    onChange={(e) => set("seoDescription", e.target.value)}
-                    rows={3}
-                  />
-                </FormField>
-
-                <div className="bg-white border border-sand/65 rounded-3xl p-5 shadow-sm space-y-1.5">
-                  <p className="text-[9px] font-black text-indigo/60 uppercase tracking-widest mb-1.5">
-                    Google Snippet Preview
-                  </p>
-                  <p className="text-blue-700 hover:underline text-sm font-serif font-black truncate max-w-full leading-none">
-                    {form.seoTitle || form.title || "Untitled Property - SqftGo"}
-                  </p>
-                  <p className="text-emerald-700 text-xs font-semibold truncate leading-none">
-                    https://sqftgo.com/property/
-                    {form.title ? form.title.toLowerCase().replace(/\s+/g, "-") : "id"}
-                  </p>
-                  <p className="text-charcoal/70 text-xs line-clamp-2 leading-relaxed">
-                    {form.seoDescription ||
-                      form.description ||
-                      "Browse this premium property listing on SqftGo."}
-                  </p>
-                </div>
-              </div>
+            <div className="bg-white/80 border border-indigo/10 rounded-3xl p-6 md:p-8 shadow-sm space-y-5 text-left lg:col-span-12">
+              <MediaSeoStep
+                form={form}
+                set={set}
+                fileInputRef={fileInputRef}
+                uploading={uploading}
+                uploadError={uploadError}
+                newImageUrl={newImageUrl}
+                setNewImageUrl={setNewImageUrl}
+                handleFileUpload={handleFileUpload}
+                addImageUrl={addImageUrl}
+                removeImage={removeImage}
+                moveImage={moveImage}
+                setCoverImage={setCoverImage}
+                reorderImages={reorderImages}
+              />
             </div>
 
-            <div className="flex justify-between items-center bg-white/60 border border-indigo/10 rounded-3xl p-5 shadow-sm">
+            <div className="flex justify-between items-center bg-white/60 border border-indigo/10 rounded-3xl p-5 shadow-sm lg:col-span-12">
               <Button variant="ghost" size="sm" onClick={() => router.back()}>
                 Cancel
               </Button>
 
               <div className="flex flex-col items-end gap-1.5">
-                {!nearbyComplete ? (
-                  <p className="text-[10px] font-semibold text-terracotta">
-                    Hospital, school, and transportation are required.
+                {!publishReady && form.status !== "Draft" ? (
+                  <p className="max-w-sm text-right text-[10px] font-semibold text-terracotta">
+                    {listingPublishAccuracyErrors(toSubmitData(form, form.status))[0] ??
+                      "Complete Property Profile fields before saving."}
                   </p>
                 ) : null}
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => void handleEditSave()}
-                  disabled={!nearbyComplete || saving}
+                  disabled={(form.status !== "Draft" && !publishReady) || saving}
                 >
                   <Save className="w-4 h-4" /> Save Changes
                 </Button>

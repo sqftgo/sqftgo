@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MapPin, Building } from "lucide-react";
+import { MapPin, Building } from "@/lib/icons/lucide";
 
 interface CityMapProps {
   city: string;

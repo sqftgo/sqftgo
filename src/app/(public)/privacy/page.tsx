@@ -15,7 +15,7 @@ import {
   Cookie,
   RefreshCw,
   ChevronRight,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 
 const SECTIONS = [
   { id: "information-collected", label: "Information We Collect", icon: Eye, number: "01" },

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Lock, ArrowLeft, CheckCircle2 } from "@/lib/icons/lucide";
 
 export default function UpdatePasswordPage() {
   const router = useRouter();

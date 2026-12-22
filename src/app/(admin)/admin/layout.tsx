@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { platformService, projectService } from "@/services";
 import { DashboardShell, type DashboardNavSection } from "@/components/layout/DashboardShell";
+import { ROUTES } from "@/constants/routes";
 import {
   LayoutDashboard,
   Briefcase,
@@ -22,10 +23,9 @@ import {
   Users,
   Settings,
   FolderKanban,
-  SlidersHorizontal,
   CreditCard,
   Wrench,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -82,70 +82,82 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const navSections: DashboardNavSection[] = useMemo(
     () => [
       {
-        title: "Core",
-        items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true }],
-      },
-      {
-        title: "Directory",
+        title: "Workspace",
         items: [
-          { href: "/admin/users", label: "Users", icon: Users },
-          { href: "/admin/dealers", label: "Dealers", icon: Briefcase },
-          { href: "/admin/services", label: "Services", icon: Wrench },
-          { href: "/admin/service-verifications", label: "Service Verify", icon: ShieldCheck },
-          { href: "/admin/website-promotion", label: "Website Promo", icon: CreditCard },
-          { href: "/admin/kyc", label: "KYC Reviews", icon: Shield },
+          { href: ROUTES.admin, label: "Overview", icon: LayoutDashboard, exact: true },
+          {
+            href: ROUTES.adminApprovals,
+            label: "Approvals",
+            icon: CheckSquare,
+            badge: "approvals",
+          },
+          { href: ROUTES.adminMessages, label: "Messages", icon: MessageSquare },
+          { href: ROUTES.adminReports, label: "Reports", icon: FileText },
         ],
       },
       {
-        title: "Properties",
+        title: "Inventory",
         items: [
-          { href: "/admin/properties", label: "Properties", icon: Building2 },
-          { href: "/admin/projects", label: "Projects", icon: FolderKanban },
-          { href: "/admin/approvals", label: "Approvals", icon: CheckSquare, badge: "approvals" },
+          { href: ROUTES.adminProperties, label: "Properties", icon: Building2 },
+          { href: ROUTES.adminProjects, label: "Projects", icon: FolderKanban },
         ],
       },
       {
-        title: "Customize filters",
+        title: "People",
         items: [
-          { href: "/admin/filters", label: "Search filters", icon: SlidersHorizontal },
-          { href: "/admin/categories", label: "Categories", icon: Tag },
-          { href: "/admin/locations", label: "Locations", icon: MapPin },
-          { href: "/admin/amenities", label: "Amenities", icon: Star },
-          { href: "/admin/pricing", label: "Pricing Management", icon: IndianRupee },
+          { href: ROUTES.adminUsers, label: "Users", icon: Users },
+          { href: ROUTES.adminDealers, label: "Dealers", icon: Briefcase },
+        ],
+      },
+      {
+        title: "Services",
+        items: [
+          { href: ROUTES.adminServices, label: "Directory", icon: Wrench },
+          {
+            href: ROUTES.adminServiceVerifications,
+            label: "Verifications",
+            icon: ShieldCheck,
+          },
+        ],
+      },
+      {
+        title: "Catalog",
+        items: [
+          { href: ROUTES.adminCategories, label: "Categories", icon: Tag },
+          { href: ROUTES.adminLocations, label: "Locations", icon: MapPin },
+          { href: ROUTES.adminAmenities, label: "Amenities", icon: Star },
+          { href: ROUTES.adminPricing, label: "Pricing", icon: IndianRupee },
+          { href: ROUTES.adminSubscription, label: "Subscription", icon: CreditCard },
         ],
       },
       {
         title: "Platform",
-        items: [
-          { href: "/admin/reports", label: "Reports", icon: FileText },
-          { href: "/admin/messages", label: "Messages", icon: MessageSquare },
-          { href: "/admin/listing-plans", label: "Listing packs", icon: CreditCard },
-          { href: "/admin/settings", label: "Settings", icon: Settings },
-        ],
+        items: [{ href: ROUTES.adminSettings, label: "Settings", icon: Settings }],
       },
     ],
     []
   );
 
   const accessDenied = (
-    <div className="min-h-screen bg-cream flex items-center justify-center p-6">
-      <div className="bg-white border border-indigo/10 rounded-3xl p-10 max-w-md w-full text-center shadow-sm">
-        <div className="w-16 h-16 bg-rose-500/10 rounded-2xl flex items-center justify-center text-rose-500 mx-auto mb-6 border border-rose-500/20">
-          <Shield className="w-8 h-8" />
+    <div className="flex min-h-screen items-center justify-center bg-cream p-6">
+      <div className="w-full max-w-md rounded-3xl border border-indigo/10 bg-white p-10 text-center shadow-sm">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-500/20 bg-rose-500/10 text-rose-500">
+          <Shield className="h-8 w-8" />
         </div>
-        <h1 className="text-2xl font-serif font-black text-charcoal mb-3">Admin Access Only</h1>
-        <p className="text-charcoal/50 text-sm font-semibold mb-8 leading-relaxed">
-          This area is restricted to the platform administrator. Sign in with the seeded admin account.
+        <h1 className="mb-3 font-serif text-2xl font-black text-charcoal">Admin Access Only</h1>
+        <p className="mb-8 text-sm font-semibold leading-relaxed text-charcoal/50">
+          This area is restricted to the platform administrator. Sign in with the seeded admin
+          account.
         </p>
         <Link
           href="/login"
-          className="block w-full py-3.5 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors mb-3 shadow-md shadow-terracotta/15"
+          className="mb-3 block w-full rounded-xl bg-terracotta py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-terracotta/15 transition-colors hover:bg-terracotta-hover"
         >
           Sign In
         </Link>
         <Link
           href="/"
-          className="block w-full py-3.5 border border-indigo/10 text-charcoal/60 text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-indigo/5 transition-colors"
+          className="block w-full rounded-xl border border-indigo/10 py-3.5 text-xs font-bold uppercase tracking-wider text-charcoal/60 transition-colors hover:bg-indigo/5"
         >
           Back to Website
         </Link>
@@ -157,7 +169,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <DashboardShell
       portalLabel="Admin Portal"
       accent="terracotta"
-      brandIcon={<Shield className="w-4 h-4 text-white" />}
+      brandIcon={<Shield className="h-4 w-4 text-white" />}
       profileName={userName || "Super Admin"}
       profileEmail={userEmail || ""}
       profileInitial="A"
@@ -168,7 +180,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }}
       onLogout={handleLogout}
       hideTopBar
-      showPublicSiteLink={false}
+      showPublicSiteLink
+      publicSiteHref={ROUTES.home}
+      publicSiteLabel="View website"
       ready={sessionReady}
       accessDenied={!isAdmin ? accessDenied : undefined}
     >

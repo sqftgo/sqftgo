@@ -34,7 +34,7 @@ import {
   ShieldCheck,
   Star,
   User,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 
 type Props = { profileKey: string };
 

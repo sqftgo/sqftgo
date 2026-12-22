@@ -40,10 +40,16 @@ export async function resolveActiveCity(
 
 export async function listActiveLocations(
   supabase: SupabaseClient
-): Promise<{ city: string; state: string; country: string }[]> {
+): Promise<{
+  city: string;
+  state: string;
+  country: string;
+  coverImageUrl?: string | null;
+  active?: boolean;
+}[]> {
   const { data, error } = await supabase
     .from("locations")
-    .select("city, state, country")
+    .select("city, state, country, cover_image_url, active")
     .eq("active", true)
     .order("sort_order", { ascending: true })
     .order("city", { ascending: true });
@@ -53,6 +59,8 @@ export async function listActiveLocations(
     city: row.city,
     state: row.state,
     country: row.country,
+    coverImageUrl: row.cover_image_url ?? null,
+    active: row.active !== false,
   }));
 }
 

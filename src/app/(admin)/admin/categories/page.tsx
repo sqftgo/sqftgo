@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import { useApp } from "@/context/AppContext";
-import { Tag } from "lucide-react";
+import { Tag } from "@/lib/icons/lucide";
 import { TextInput, TextArea } from "@/components/ui";
 import { CatalogIconPicker, TaxonomyManager } from "@/features/admin";
 import {
@@ -163,8 +163,9 @@ export default function AdminCategoriesPage() {
 
   return (
     <TaxonomyManager
+      eyebrow="Catalog"
       title="Categories"
-      description="Manage property type categories shown across listings and filters"
+      description="Property types shown across listings, filters, and the public marketplace."
       icon={Tag}
       itemLabel="Category"
       items={filtered}

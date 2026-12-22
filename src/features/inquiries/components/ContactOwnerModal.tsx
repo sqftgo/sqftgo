@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
 import Image from "next/image";
+import Link from "next/link";
 import {
   X,
   Phone,
@@ -12,14 +13,25 @@ import {
   CheckCircle2,
   ShieldCheck,
   MapPin,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Property } from "@/types";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/hooks/useAuth";
 import { usePublicPlatformSettings } from "@/hooks/usePublicPlatformSettings";
+import { ApiError } from "@/lib/api/client";
 import { companyWhatsappUrl } from "@/lib/contact/company-whatsapp";
+import {
+  BUYER_CONTACT_CREDIT_PACK,
+  formatPlanPrice,
+} from "@/features/billing/plans";
 import { formatIndianCurrency } from "@/lib/format";
+import { openRazorpayCheckout } from "@/lib/razorpay/checkout";
+import {
+  buyerContactCreditsService,
+  type BuyerContactCreditsSummary,
+} from "@/services";
+import { ROUTES } from "@/constants/routes";
 
 interface ContactOwnerModalProps {
   property: Property | null;
@@ -33,7 +45,7 @@ export function ContactOwnerModal({
   onClose,
 }: ContactOwnerModalProps) {
   const { submitInquiry } = useApp();
-  const { userName, userEmail, userProfile } = useAuth();
+  const { isLoggedIn, userName, userEmail, userProfile, userRole } = useAuth();
   const settings = usePublicPlatformSettings();
 
   const [formData, setFormData] = useState({
@@ -47,6 +59,11 @@ export function ContactOwnerModal({
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreeToTrustTerms, setAgreeToTrustTerms] = useState(true);
+  const [credits, setCredits] = useState<BuyerContactCreditsSummary | null>(null);
+  const [creditsLoading, setCreditsLoading] = useState(false);
+  const [buyingCredits, setBuyingCredits] = useState(false);
+
+  const usesCredits = isLoggedIn && userRole === "user";
 
   // Autofill user details and default message accurately based on present property data
   useEffect(() => {
@@ -63,6 +80,29 @@ export function ContactOwnerModal({
       setError(null);
     }
   }, [open, property, userName, userEmail, userProfile]);
+
+  useEffect(() => {
+    if (!open || !usesCredits) {
+      setCredits(null);
+      return;
+    }
+    let cancelled = false;
+    setCreditsLoading(true);
+    void buyerContactCreditsService
+      .get()
+      .then((summary) => {
+        if (!cancelled) setCredits(summary);
+      })
+      .catch(() => {
+        if (!cancelled) setCredits(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCreditsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, usesCredits]);
 
   // Keyboard accessibility and body scroll lock
   useEffect(() => {
@@ -86,9 +126,64 @@ export function ContactOwnerModal({
     settings.supportPhone
   );
 
+  const purchaseCredits = async () => {
+    if (buyingCredits) return;
+    setBuyingCredits(true);
+    setError(null);
+    try {
+      const order = await buyerContactCreditsService.createOrder();
+      await openRazorpayCheckout({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "SqftGo",
+        description: order.pack.name,
+        order_id: order.orderId,
+        prefill: {
+          name: userName || formData.name,
+          email: userEmail || formData.email,
+          contact: userProfile?.phone || formData.phone,
+        },
+        notes: { purpose: "buyer_contact_credits" },
+        theme: { color: "#2D375F" },
+        handler: async (response) => {
+          try {
+            const verified = await buyerContactCreditsService.verify({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            setCredits(verified.credits);
+            setError(null);
+          } catch (err) {
+            setError(
+              err instanceof Error ? err.message : "Payment verification failed"
+            );
+          } finally {
+            setBuyingCredits(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setBuyingCredits(false),
+        },
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start checkout");
+      setBuyingCredits(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreeToTrustTerms || isSubmitting) return;
+    if (!isLoggedIn) {
+      setError("Sign in to contact the owner.");
+      return;
+    }
+    if (usesCredits && credits && credits.remaining <= 0) {
+      setError("You have used all contact credits. Buy 5 more to continue.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
 
@@ -99,15 +194,41 @@ export function ContactOwnerModal({
         phone: formData.phone.trim(),
         message: formData.message.trim(),
       });
+      if (usesCredits && credits) {
+        setCredits({
+          ...credits,
+          usedCredits: credits.usedCredits + 1,
+          remaining: Math.max(0, credits.remaining - 1),
+        });
+      }
       setIsSuccess(true);
     } catch (err) {
-      handleClientError(err, { fallback: "Unable to send inquiry. Please try again." });
+      if (err instanceof ApiError && err.code === "CONTACT_CREDITS_EXHAUSTED") {
+        setCredits((prev) =>
+          prev
+            ? { ...prev, remaining: 0 }
+            : {
+                freeLimit: BUYER_CONTACT_CREDIT_PACK.freeLimit,
+                bonusCredits: 0,
+                usedCredits: BUYER_CONTACT_CREDIT_PACK.freeLimit,
+                remaining: 0,
+              }
+        );
+        setError(
+          "You have used all contact credits. Buy 5 more to keep inquiring."
+        );
+      } else if (err instanceof ApiError && err.code === "AUTH_REQUIRED") {
+        setError("Sign in to contact the owner.");
+      } else {
+        handleClientError(err, { fallback: "Unable to send inquiry. Please try again." });
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const heroImage = property.images && property.images.length > 0 ? property.images[0] : "/indian_heritage_hero_bg.png";
+  const creditsExhausted = usesCredits && credits !== null && credits.remaining <= 0;
 
   return (
     <AnimatePresence>
@@ -265,7 +386,7 @@ export function ContactOwnerModal({
                     className="py-8 my-auto text-center flex flex-col items-center gap-3"
                   >
                     <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-inner">
-                      <CheckCircle2 className="w-8 h-8 animate-bounce" />
+                      <CheckCircle2 className="w-8 h-8" />
                     </div>
 
                     <div>
@@ -321,10 +442,59 @@ export function ContactOwnerModal({
                       <p className="text-[11px] text-charcoal/55 mt-0.5">
                         Inquire about price, arrange physical site visit, or request documents.
                       </p>
+                      {!isLoggedIn ? (
+                        <p className="mt-2 text-[11px] font-semibold text-indigo bg-indigo/5 border border-indigo/10 rounded-xl px-2.5 py-1.5">
+                          <Link
+                            href={ROUTES.login}
+                            className="underline hover:text-terracotta"
+                          >
+                            Sign in
+                          </Link>{" "}
+                          to send an inquiry. Free buyers get{" "}
+                          {BUYER_CONTACT_CREDIT_PACK.freeLimit} contacts.
+                        </p>
+                      ) : usesCredits ? (
+                        <p className="mt-2 text-[11px] font-semibold text-charcoal/65">
+                          {creditsLoading
+                            ? "Checking contact credits…"
+                            : credits
+                              ? `${credits.remaining} contact${credits.remaining === 1 ? "" : "s"} left`
+                              : "Contact credits unavailable"}
+                        </p>
+                      ) : null}
                     </div>
 
+                    {!isLoggedIn ? (
+                      <Link
+                        href={ROUTES.login}
+                        className="w-full py-2.5 px-4 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md flex items-center justify-center gap-2"
+                      >
+                        Sign in to inquire
+                      </Link>
+                    ) : null}
+
+                    {creditsExhausted ? (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3 space-y-2">
+                        <p className="text-[11px] font-semibold text-amber-950 leading-relaxed">
+                          You&apos;ve used your free contacts. Get{" "}
+                          {BUYER_CONTACT_CREDIT_PACK.credits} more for{" "}
+                          {formatPlanPrice(BUYER_CONTACT_CREDIT_PACK.amountPaise)}.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={buyingCredits}
+                          onClick={() => void purchaseCredits()}
+                          className="w-full py-2.5 px-4 bg-indigo hover:bg-indigo/90 text-white text-xs font-black uppercase tracking-wider rounded-xl disabled:opacity-50 cursor-pointer"
+                        >
+                          {buyingCredits
+                            ? "Opening checkout…"
+                            : `Buy +${BUYER_CONTACT_CREDIT_PACK.credits} contacts`}
+                        </button>
+                      </div>
+                    ) : null}
+
                     {/* Form Fields: 2 Columns */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${!isLoggedIn || creditsExhausted ? "opacity-50 pointer-events-none" : ""}`}>
                       {/* Name */}
                       <div>
                         <label htmlFor="modal-name" className="block text-[11px] font-bold text-indigo mb-1">
@@ -365,7 +535,7 @@ export function ContactOwnerModal({
                     </div>
 
                     {/* Email Address */}
-                    <div>
+                    <div className={!isLoggedIn || creditsExhausted ? "opacity-50 pointer-events-none" : ""}>
                       <label htmlFor="modal-email" className="block text-[11px] font-bold text-indigo mb-1">
                         Email Address
                       </label>
@@ -383,7 +553,7 @@ export function ContactOwnerModal({
                     </div>
 
                     {/* Message Box */}
-                    <div>
+                    <div className={!isLoggedIn || creditsExhausted ? "opacity-50 pointer-events-none" : ""}>
                       <div className="flex items-center justify-between mb-1">
                         <label htmlFor="modal-message" className="text-[11px] font-bold text-indigo">
                           Message to Owner <span className="text-terracotta">*</span>
@@ -401,7 +571,7 @@ export function ContactOwnerModal({
                     </div>
 
                     {/* Trust Agreement Checkbox */}
-                    <div className="flex items-center gap-2 text-[11px] text-charcoal/70 font-semibold select-none cursor-pointer">
+                    <div className={`flex items-center gap-2 text-[11px] text-charcoal/70 font-semibold select-none cursor-pointer ${!isLoggedIn || creditsExhausted ? "opacity-50 pointer-events-none" : ""}`}>
                       <input
                         id="modalTrustCheckbox"
                         type="checkbox"
@@ -424,7 +594,13 @@ export function ContactOwnerModal({
                     {/* Submit Button */}
                     <button
                       type="submit"
-                      disabled={isSubmitting || !agreeToTrustTerms}
+                      disabled={
+                        isSubmitting ||
+                        !agreeToTrustTerms ||
+                        !isLoggedIn ||
+                        creditsExhausted ||
+                        buyingCredits
+                      }
                       className="w-full py-2.5 px-4 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg flex items-center justify-center gap-2 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none transition-all duration-200 cursor-pointer"
                     >
                       {isSubmitting ? (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeListingPurpose } from "@/lib/property-listing-accuracy";
 
 export const propertyTypeSchema = z.enum([
   "Home",
@@ -12,7 +13,9 @@ export const propertyTypeSchema = z.enum([
   "Industrial Plot",
 ]);
 
-export const propertyPurposeSchema = z.enum(["buy", "sell", "rent", "lease"]);
+export const propertyPurposeSchema = z
+  .enum(["buy", "sell", "rent", "lease"])
+  .transform((purpose) => normalizeListingPurpose(purpose));
 
 export const furnishedSchema = z.enum(["Furnished", "Semi-Furnished", "Unfurnished"]);
 
@@ -68,6 +71,11 @@ export const propertyCreateSchema = z.object({
   state: z.string().trim().max(100).optional(),
   country: z.string().trim().max(100).optional(),
   locality: z.string().trim().min(2).max(200),
+  formattedAddress: z.string().trim().max(500).optional().nullable(),
+  placeId: z.string().trim().max(256).optional().nullable(),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
+  pinAdjusted: z.boolean().optional(),
   nearbyHospital: z.string().trim().max(200).optional().nullable(),
   nearbySchool: z.string().trim().max(200).optional().nullable(),
   nearbyTransportation: z.string().trim().max(200).optional().nullable(),

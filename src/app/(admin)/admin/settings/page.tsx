@@ -2,20 +2,35 @@
 
 import React, { useEffect, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { platformService } from "@/services";
 import type { PlatformSettings } from "@/types";
-import { Settings } from "lucide-react";
 import {
-  DashboardPageHeader,
   Alert,
   Button,
+  DashboardPageHeader,
   FormField,
-  TextInput,
+  GlobalLoading,
+  PageLoader,
   Panel,
+  Switch,
+  TextInput,
 } from "@/components/ui";
+import { DashboardPage } from "@/components/layout/DashboardPage";
+import { cn } from "@/lib/cn";
+import { ROUTES } from "@/constants/routes";
+import Link from "next/link";
 
 type FormState = Omit<PlatformSettings, "updatedAt" | "updatedBy">;
+
+type SettingsLane = "brand" | "listings" | "access";
+
+const LANES: Array<{ id: SettingsLane; label: string; description: string }> = [
+  { id: "brand", label: "Brand", description: "Identity & support" },
+  { id: "listings", label: "Listings", description: "Quotas & rules" },
+  { id: "access", label: "Access", description: "Site availability" },
+];
 
 const emptyForm: FormState = {
   siteName: "SqftGo",
@@ -32,8 +47,26 @@ const emptyForm: FormState = {
   priceRanges: null,
 };
 
+function parseLane(value: string | null): SettingsLane {
+  if (value === "listings" || value === "access") return value;
+  return "brand";
+}
+
 export default function AdminSettingsPage() {
+  return (
+    <React.Suspense fallback={<PageLoader label="Loading settings…" />}>
+      <SettingsContent />
+    </React.Suspense>
+  );
+}
+
+function SettingsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const lane = parseLane(searchParams.get("lane"));
   const { addLog, userEmail } = useApp();
+
   const [form, setForm] = useState<FormState>(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,6 +75,14 @@ export default function AdminSettingsPage() {
   const [meta, setMeta] = useState<{ updatedAt: string; updatedBy: string | null } | null>(
     null
   );
+
+  const setLane = (next: SettingsLane) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "brand") params.delete("lane");
+    else params.set("lane", next);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -130,11 +171,59 @@ export default function AdminSettingsPage() {
   };
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-3xl mx-auto">
+    <DashboardPage className="space-y-6">
       <DashboardPageHeader
-        title="Platform Settings"
-        description="Site identity, support contacts, and listing policy. Changes apply immediately."
+        eyebrow="Platform"
+        title="Settings"
+        description="Site identity, listing quotas, and access policy. Changes apply immediately."
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleSave()}
+            disabled={saving || loading}
+          >
+            {saving ? "Saving…" : "Save settings"}
+          </Button>
+        }
       />
+
+      <div
+        className="grid grid-cols-3 gap-1 rounded-[1.35rem] border border-indigo/10 bg-white p-1.5 shadow-sm"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        {LANES.map((item) => {
+          const active = lane === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setLane(item.id)}
+              className={cn(
+                "rounded-[1.1rem] px-3 py-3 text-left transition-colors active:scale-[0.99]",
+                active
+                  ? "bg-terracotta text-white shadow-md shadow-terracotta/20"
+                  : "text-charcoal/60 hover:bg-cream/80 hover:text-charcoal"
+              )}
+            >
+              <span className="text-[11px] font-black uppercase tracking-wider">
+                {item.label}
+              </span>
+              <p
+                className={cn(
+                  "mt-1 text-[10px] font-semibold leading-snug",
+                  active ? "text-white/70" : "text-charcoal/40"
+                )}
+              >
+                {item.description}
+              </p>
+            </button>
+          );
+        })}
+      </div>
 
       {error ? (
         <Alert
@@ -144,157 +233,232 @@ export default function AdminSettingsPage() {
           onDismiss={() => setError(null)}
         />
       ) : null}
+      {saved ? (
+        <Alert
+          variant="success"
+          title="Settings saved"
+          description="Platform configuration updated."
+          onDismiss={() => setSaved(false)}
+        />
+      ) : null}
 
       {loading ? (
-        <Alert variant="info" title="Loading" description="Fetching platform settings…" />
+        <GlobalLoading label="Loading settings…" />
       ) : (
-        <Panel padding="lg" rounded="3xl" className="space-y-5">
-          <div className="flex items-center gap-2 text-charcoal/40">
-            <Settings className="w-4 h-4" />
-            <p className="text-[10px] font-black uppercase tracking-wider">
+        <>
+          <div className="rounded-[1.35rem] border border-indigo/10 bg-white/80 px-4 py-3 shadow-sm">
+            <p className="text-xs font-semibold text-charcoal/50">
               {meta?.updatedAt
-                ? `Last updated ${new Date(meta.updatedAt).toLocaleString()}`
+                ? `Last updated ${new Date(meta.updatedAt).toLocaleString("en-IN")}${
+                    meta.updatedBy ? ` · ${meta.updatedBy}` : ""
+                  }`
                 : "Singleton platform config"}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormField label="Site name" required>
-              <TextInput
-                value={form.siteName}
-                onChange={(e) => setField("siteName", e.target.value)}
-              />
-            </FormField>
-            <FormField label="Currency code" required>
-              <TextInput
-                value={form.currencyCode}
-                onChange={(e) => setField("currencyCode", e.target.value.toUpperCase())}
-                maxLength={3}
-              />
-            </FormField>
-          </div>
+          {lane === "brand" ? (
+            <Panel
+              title="Brand & support"
+              description="Public site name, tagline, and contact details."
+              padding="lg"
+              rounded="3xl"
+            >
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <FormField label="Site name" required>
+                    <TextInput
+                      value={form.siteName}
+                      onChange={(e) => setField("siteName", e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Currency code" required>
+                    <TextInput
+                      value={form.currencyCode}
+                      onChange={(e) =>
+                        setField("currencyCode", e.target.value.toUpperCase())
+                      }
+                      maxLength={3}
+                    />
+                  </FormField>
+                </div>
+                <FormField label="Tagline" required>
+                  <TextInput
+                    value={form.tagline}
+                    onChange={(e) => setField("tagline", e.target.value)}
+                  />
+                </FormField>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <FormField label="Support email">
+                    <TextInput
+                      type="email"
+                      value={form.supportEmail ?? ""}
+                      onChange={(e) => setField("supportEmail", e.target.value || null)}
+                    />
+                  </FormField>
+                  <FormField label="Support phone">
+                    <TextInput
+                      value={form.supportPhone ?? ""}
+                      onChange={(e) => setField("supportPhone", e.target.value || null)}
+                    />
+                  </FormField>
+                </div>
+                <FormField label="Analytics measurement ID">
+                  <TextInput
+                    value={form.analyticsMeasurementId ?? ""}
+                    onChange={(e) =>
+                      setField("analyticsMeasurementId", e.target.value || null)
+                    }
+                    placeholder="G-XXXXXXXX"
+                  />
+                </FormField>
+              </div>
+            </Panel>
+          ) : null}
 
-          <FormField label="Tagline" required>
-            <TextInput
-              value={form.tagline}
-              onChange={(e) => setField("tagline", e.target.value)}
-            />
-          </FormField>
+          {lane === "listings" ? (
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              <Panel
+                title="Listing quotas"
+                description="Free slots before paid packs apply."
+                padding="lg"
+                rounded="3xl"
+              >
+                <div className="space-y-4">
+                  <FormField
+                    label="Free listings per dealer"
+                    hint="Paid packs add extra slots beyond this free quota."
+                  >
+                    <TextInput
+                      type="number"
+                      min={1}
+                      value={form.maxListingsPerDealer ?? 3}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        setField("maxListingsPerDealer", raw ? Number(raw) : 3);
+                      }}
+                      placeholder="3"
+                    />
+                  </FormField>
+                  <p className="text-[11px] font-semibold text-charcoal/45">
+                    Manage packs under{" "}
+                    <Link
+                      href={`${ROUTES.adminSubscription}?lane=dealers`}
+                      className="font-bold text-terracotta hover:underline"
+                    >
+                      Catalog → Subscription → Dealers
+                    </Link>
+                    .
+                  </p>
+                  <FormField
+                    label="Max listings per client"
+                    hint="Cap for normal users who can post listings."
+                  >
+                    <TextInput
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={form.maxListingsPerUser}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        setField("maxListingsPerUser", raw ? Number(raw) : 3);
+                      }}
+                    />
+                  </FormField>
+                </div>
+              </Panel>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FormField label="Support email">
-              <TextInput
-                type="email"
-                value={form.supportEmail ?? ""}
-                onChange={(e) => setField("supportEmail", e.target.value || null)}
-              />
-            </FormField>
-            <FormField label="Support phone">
-              <TextInput
-                value={form.supportPhone ?? ""}
-                onChange={(e) => setField("supportPhone", e.target.value || null)}
-              />
-            </FormField>
-          </div>
+              <Panel
+                title="Listing policy"
+                description="Who can submit inventory and whether review is required."
+                padding="lg"
+                rounded="3xl"
+              >
+                <div className="space-y-4">
+                  <SettingsToggle
+                    title="Require listing approval"
+                    description="Brokers and clients submit for review before listings go live."
+                    checked={form.requireListingApproval}
+                    onChange={(v) => setField("requireListingApproval", v)}
+                  />
+                  <SettingsToggle
+                    title="Allow client listings"
+                    description="Signed-in users can submit up to the client listing limit."
+                    checked={form.allowUserListings}
+                    onChange={(v) => setField("allowUserListings", v)}
+                  />
+                </div>
+              </Panel>
+            </div>
+          ) : null}
 
-          <FormField label="Analytics measurement ID">
-            <TextInput
-              value={form.analyticsMeasurementId ?? ""}
-              onChange={(e) => setField("analyticsMeasurementId", e.target.value || null)}
-              placeholder="G-XXXXXXXX"
-            />
-          </FormField>
-
-          <FormField
-            label="Free listings per dealer"
-            hint="Paid packs add extra slots. Add or edit packs under Listing packs — checkout reads the catalog automatically."
-          >
-            <TextInput
-              type="number"
-              min={1}
-              value={form.maxListingsPerDealer ?? 3}
-              onChange={(e) => {
-                const raw = e.target.value.trim();
-                setField("maxListingsPerDealer", raw ? Number(raw) : 3);
-              }}
-              placeholder="3"
-            />
-          </FormField>
-
-          <FormField label="Max listings per client">
-            <TextInput
-              type="number"
-              min={1}
-              max={20}
-              value={form.maxListingsPerUser}
-              onChange={(e) => {
-                const raw = e.target.value.trim();
-                setField("maxListingsPerUser", raw ? Number(raw) : 3);
-              }}
-            />
-          </FormField>
-
-          <div className="space-y-3 pt-2 border-t border-indigo/5">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={form.requireListingApproval}
-                onChange={(e) => setField("requireListingApproval", e.target.checked)}
-              />
-              <span>
-                <span className="block text-sm font-bold text-charcoal">
-                  Require listing approval
-                </span>
-                <span className="block text-xs text-charcoal/50 font-semibold mt-0.5">
-                  Brokers and clients submit for review before listings go live.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={form.allowUserListings}
-                onChange={(e) => setField("allowUserListings", e.target.checked)}
-              />
-              <span>
-                <span className="block text-sm font-bold text-charcoal">
-                  Allow client listings
-                </span>
-                <span className="block text-xs text-charcoal/50 font-semibold mt-0.5">
-                  Signed-in users can submit up to the client listing limit. Admin still approves each listing.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-1"
+          {lane === "access" ? (
+            <Panel
+              title="Site access"
+              description="Visitor-facing availability controls."
+              padding="lg"
+              rounded="3xl"
+            >
+              <SettingsToggle
+                title="Maintenance mode"
+                description="Show maintenance messaging to visitors when enabled."
                 checked={form.maintenanceMode}
-                onChange={(e) => setField("maintenanceMode", e.target.checked)}
+                onChange={(v) => setField("maintenanceMode", v)}
+                danger
               />
-              <span>
-                <span className="block text-sm font-bold text-charcoal">Maintenance mode</span>
-                <span className="block text-xs text-charcoal/50 font-semibold mt-0.5">
-                  Show maintenance messaging to visitors when enabled.
-                </span>
-              </span>
-            </label>
-          </div>
+            </Panel>
+          ) : null}
 
-          <div className="flex items-center gap-3 pt-2">
-            <Button type="button" onClick={() => void handleSave()} disabled={saving}>
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving}
+              className="min-w-40"
+            >
               {saving ? "Saving…" : "Save settings"}
             </Button>
-            {saved ? (
-              <span className="text-xs font-bold text-emerald-600">Saved</span>
-            ) : null}
           </div>
-        </Panel>
+        </>
       )}
+    </DashboardPage>
+  );
+}
+
+function SettingsToggle({
+  title,
+  description,
+  checked,
+  onChange,
+  danger = false,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  danger?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start justify-between gap-4 rounded-2xl border px-4 py-3.5",
+        danger && checked
+          ? "border-rose-500/20 bg-rose-500/5"
+          : "border-indigo/10 bg-sand/25"
+      )}
+    >
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-charcoal">{title}</p>
+        <p className="mt-0.5 text-xs font-semibold leading-relaxed text-charcoal/50">
+          {description}
+        </p>
+      </div>
+      <Switch
+        checked={checked}
+        onCheckedChange={onChange}
+        accent="terracotta"
+        aria-label={title}
+        className="mt-0.5 shrink-0"
+      />
     </div>
   );
 }

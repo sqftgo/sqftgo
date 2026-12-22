@@ -96,9 +96,17 @@ export function destinationSlug(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, "-");
 }
 
-export function findDestinationBySlug(slug: string): Destination | undefined {
-  const normalized = decodeURIComponent(slug).trim().toLowerCase().replace(/\s+/g, "-");
-  return DESTINATIONS.find((d) => destinationSlug(d.name) === normalized);
+export function normalizeDestinationSlug(slug: string): string {
+  return decodeURIComponent(slug).trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+/** Resolve a destination by URL slug from a provided catalog (admin locations + editorial pack). */
+export function findDestinationBySlug(
+  slug: string,
+  destinations: Destination[] = DESTINATIONS
+): Destination | undefined {
+  const normalized = normalizeDestinationSlug(slug);
+  return destinations.find((d) => destinationSlug(d.name) === normalized);
 }
 
 export function destinationListingsHref(name: string): string {
@@ -145,8 +153,43 @@ export function averageGrowthScore(destinations: Destination[] = DESTINATIONS): 
   return `${avg.toFixed(1)}/10`;
 }
 
+/** Curated wedding venues + estate typologies across destinations (index/hero metric). */
 export function totalWeddingHotspots(destinations: Destination[] = DESTINATIONS): number {
-  return destinations.reduce((acc, d) => acc + (d.weddingVenues?.length || 0), 0);
+  return destinations.reduce((acc, d) => acc + weddingInventoryCount(d), 0);
+}
+
+/** Destinations that have any curated wedding inventory (filter chip semantics). */
+export function countWeddingHotspotDestinations(
+  destinations: Destination[] = DESTINATIONS
+): number {
+  return destinations.filter((d) => weddingInventoryCount(d) > 0).length;
+}
+
+export function growthScoreLabel(investmentIndex: string | undefined): string {
+  const score = parseGrowthScore(investmentIndex);
+  if (score <= 0) return "—";
+  return `${score.toFixed(1)}/10`;
+}
+
+export function growthScoreBand(investmentIndex: string | undefined): string {
+  const score = parseGrowthScore(investmentIndex);
+  if (score <= 0) return "Unrated";
+  if (score >= 8.5) return "Established";
+  if (score >= 7) return "Growing";
+  return "Emerging";
+}
+
+export function destinationServiceHref(args: {
+  category: string;
+  city?: string;
+  fromPath?: string;
+}): string {
+  const params = new URLSearchParams();
+  params.set("category", args.category);
+  const city = args.city?.trim();
+  if (city && !isAllBharatCity(city)) params.set("city", city);
+  if (args.fromPath) params.set("from", args.fromPath);
+  return `/services?${params.toString()}`;
 }
 
 export function countListingsInDestinations(
@@ -188,8 +231,9 @@ export function tagStatsForDestinations(
   cityPropertiesMap: CityCountMap,
   destinations: Destination[] = DESTINATIONS
 ): Record<string, { cities: number; listings: number }> {
+  const tags = tagsForDestinations(destinations);
   const stats: Record<string, { cities: number; listings: number }> = {};
-  for (const tag of TAGS) {
+  for (const tag of tags) {
     const cities = tag === "All" ? destinations : destinations.filter((d) => d.tag === tag);
     const listings = cities.reduce(
       (acc, c) => acc + (cityPropertiesMap[c.name.toLowerCase()] || 0),

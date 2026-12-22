@@ -2,29 +2,49 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { handleClientError } from "@/lib/errors/handle-client-error";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { projectService } from "@/services";
 import type { Project } from "@/types";
-import { Trash2, MoreVertical, CheckCircle2, XCircle, Star, MapPin } from "lucide-react";
+import { CheckSquare } from "@/lib/icons/lucide";
 import {
-  DropdownMenu,
   CustomSelect,
   DashboardPageHeader,
   SearchInput,
   ConfirmDialog,
-  Badge,
   Alert,
   FormField,
   TextArea,
-  AdminCard,
   EmptyState,
+  Button,
+  GlobalLoading,
+  PageLoader,
 } from "@/components/ui";
+import { DashboardPage } from "@/components/layout/DashboardPage";
+import { AdminInventoryLaneTabs } from "@/features/admin/components/AdminInventoryLaneTabs";
+import { AdminProjectCard } from "@/features/admin/components/AdminProjectCard";
+import {
+  adminProjectMatchesLane,
+  countAdminByLane,
+  parseAdminInventoryLane,
+  type AdminInventoryLane,
+} from "@/features/admin/lib/admin-inventory-lanes";
 import { useInvalidateMarketplace, useActiveCities } from "@/hooks";
-
-const FALLBACK_IMG =
-  "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=600&q=80";
+import { ROUTES } from "@/constants/routes";
 
 export default function AdminProjectsPage() {
+  return (
+    <React.Suspense fallback={<PageLoader label="Loading projects…" />}>
+      <AdminProjectsContent />
+    </React.Suspense>
+  );
+}
+
+function AdminProjectsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { addLog, userEmail } = useApp();
   const { invalidateProjects } = useInvalidateMarketplace();
   const { cityOptionsWithAllCities: cityOptions } = useActiveCities();
@@ -32,12 +52,21 @@ export default function AdminProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
   const [cityFilter, setCityFilter] = useState("All");
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
   const [pendingReject, setPendingReject] = useState<{ id: string; title: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const lane = parseAdminInventoryLane(searchParams.get("lane"));
+
+  const setLane = (next: AdminInventoryLane) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "active") params.delete("lane");
+    else params.set("lane", next);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,33 +86,24 @@ export default function AdminProjectsPage() {
     void load();
   }, [load]);
 
-  const statusOptions = useMemo(
-    () =>
-      ["All", "Active", "Pending Review", "Rejected", "Sold"].map((s) => ({
-        label: s === "All" ? "All Statuses" : s,
-        value: s,
-      })),
-    []
-  );
+  const laneCounts = useMemo(() => countAdminByLane(projects, "project"), [projects]);
 
-  const filtered = projects.filter((p) => {
-    const matchSearch =
-      !search ||
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      p.contactName.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter === "All" || p.status === statusFilter;
-    const matchCity = cityFilter === "All" || p.city === cityFilter;
-    return matchSearch && matchStatus && matchCity;
-  });
+  const filtered = useMemo(() => {
+    return projects.filter((p) => {
+      if (!adminProjectMatchesLane(p.status, lane)) return false;
+      const matchSearch =
+        !search ||
+        p.title.toLowerCase().includes(search.toLowerCase()) ||
+        p.contactName.toLowerCase().includes(search.toLowerCase());
+      const matchCity = cityFilter === "All" || p.city === cityFilter;
+      return matchSearch && matchCity;
+    });
+  }, [projects, lane, search, cityFilter]);
 
-  const formatPrice = (p: Project) => {
-    if (p.priceFrom == null && p.priceTo == null) return "On request";
-    const fmt = (v: number) =>
-      "₹" + new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(v);
-    if (p.priceFrom != null && p.priceTo != null) return `${fmt(p.priceFrom)} – ${fmt(p.priceTo)}`;
-    if (p.priceFrom != null) return `From ${fmt(p.priceFrom)}`;
-    return `Up to ${fmt(p.priceTo!)}`;
-  };
+  const laneCopy =
+    lane === "active"
+      ? "Live developments — plus sold project history."
+      : "Awaiting approval or returned with a rejection reason.";
 
   const handleStatusChange = async (
     id: string,
@@ -167,23 +187,28 @@ export default function AdminProjectsPage() {
     }
   };
 
-  const accentFor = (status: Project["status"]) => {
-    if (status === "Active") return "emerald" as const;
-    if (status === "Pending Review") return "gold" as const;
-    if (status === "Rejected") return "rose" as const;
-    return "indigo" as const;
-  };
-
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+    <DashboardPage className="space-y-6">
       <DashboardPageHeader
-        title="Project Management"
-        description={
-          loading
-            ? "Loading projects…"
-            : `${filtered.length} of ${projects.length} projects shown`
+        eyebrow="Inventory"
+        title="Projects"
+        description="Manage developments across Active and For Review."
+        actions={
+          <Link href={ROUTES.adminApprovals}>
+            <Button type="button" variant="outline" size="md">
+              <CheckSquare className="h-4 w-4" />
+              Approvals
+              {laneCounts.review > 0 ? (
+                <span className="ml-1 rounded-full bg-terracotta/10 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-terracotta">
+                  {laneCounts.review}
+                </span>
+              ) : null}
+            </Button>
+          </Link>
         }
       />
+
+      <AdminInventoryLaneTabs value={lane} counts={laneCounts} onChange={setLane} />
 
       {error ? (
         <Alert
@@ -194,149 +219,64 @@ export default function AdminProjectsPage() {
         />
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search projects..."
-          accent="terracotta"
-        />
-        <CustomSelect
-          options={statusOptions}
-          value={statusFilter}
-          onChange={setStatusFilter}
-          accent="terracotta"
-          buttonClassName="bg-sand/35 border border-indigo/5 text-charcoal text-xs font-semibold px-4 py-2.5 rounded-xl"
-          className="w-44"
-        />
-        <CustomSelect
-          options={cityOptions}
-          value={cityFilter}
-          onChange={setCityFilter}
-          accent="terracotta"
-          buttonClassName="bg-sand/35 border border-indigo/5 text-charcoal text-xs font-semibold px-4 py-2.5 rounded-xl"
-          className="w-44"
-        />
+      <div className="flex flex-col gap-3 rounded-[1.35rem] border border-indigo/10 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs font-semibold text-charcoal/50">{laneCopy}</p>
+        <div className="flex flex-wrap gap-2">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search title or contact…"
+            accent="terracotta"
+            containerClassName="w-full sm:w-56 flex-none min-w-0"
+          />
+          <CustomSelect
+            options={cityOptions}
+            value={cityFilter}
+            onChange={setCityFilter}
+            accent="terracotta"
+            buttonClassName="bg-sand/35 border border-indigo/5 text-charcoal text-xs font-semibold px-4 py-2.5 rounded-xl"
+            className="w-40"
+          />
+        </div>
       </div>
 
       {loading ? (
-        <p className="text-sm font-semibold text-charcoal/50">Loading…</p>
+        <GlobalLoading label="Loading projects…" />
       ) : filtered.length === 0 ? (
-        <EmptyState title="No projects found" description="Try a different search or filter." />
+        <EmptyState
+          title={lane === "review" ? "Nothing for review" : "No active projects"}
+          description={
+            lane === "review"
+              ? "Pending and rejected projects will show up in this lane."
+              : "Active and sold projects appear here."
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((row) => (
-            <AdminCard
+            <AdminProjectCard
               key={row.id}
-              accent={accentFor(row.status)}
-              media={
-                <div className="relative h-44 w-full bg-sand/40">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={row.images[0] || FALLBACK_IMG}
-                    alt=""
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-charcoal/55 via-transparent to-transparent" />
-                  <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
-                    <p className="font-serif text-lg font-black text-white drop-shadow-sm line-clamp-1">
-                      {formatPrice(row)}
-                    </p>
-                    <Badge status={row.status} size="sm" className="bg-white/95 shrink-0">
-                      {row.status}
-                    </Badge>
-                  </div>
-                </div>
+              project={row}
+              busy={busy}
+              onApprove={() => void handleStatusChange(row.id, row.title, "Active")}
+              onSendToReview={() =>
+                void handleStatusChange(row.id, row.title, "Pending Review")
               }
-              footer={
-                <>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal/45">
-                    {row.contactName}
-                  </span>
-                  <DropdownMenu
-                    accent="terracotta"
-                    align="right"
-                    trigger={
-                      <button
-                        type="button"
-                        className="p-2 bg-white border border-indigo/10 text-charcoal/45 hover:text-terracotta rounded-xl transition-colors cursor-pointer"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
-                    }
-                    items={[
-                      {
-                        id: "feature",
-                        label: row.featured ? "Remove Featured" : "Mark Featured",
-                        onClick: () => void toggleFeatured(row),
-                        icon: Star,
-                        disabled: busy,
-                      },
-                      {
-                        id: "status-active",
-                        label: "Approve Project",
-                        onClick: () => void handleStatusChange(row.id, row.title, "Active"),
-                        icon: CheckCircle2,
-                        disabled: busy || row.status === "Active",
-                      },
-                      {
-                        id: "status-pending",
-                        label: "Mark Pending Review",
-                        onClick: () =>
-                          void handleStatusChange(row.id, row.title, "Pending Review"),
-                        icon: XCircle,
-                        disabled: busy || row.status === "Pending Review",
-                      },
-                      {
-                        id: "reject",
-                        label: "Reject…",
-                        onClick: () => {
-                          setRejectReason("");
-                          setPendingReject({ id: row.id, title: row.title });
-                        },
-                        icon: XCircle,
-                        disabled: busy,
-                      },
-                      {
-                        id: "delete",
-                        label: "Delete Project",
-                        onClick: () => setPendingDelete({ id: row.id, title: row.title }),
-                        icon: Trash2,
-                        variant: "danger",
-                        dividerBefore: true,
-                      },
-                    ]}
-                  />
-                </>
-              }
-            >
-              <div>
-                <h3 className="font-serif text-base font-black text-charcoal line-clamp-2 leading-snug">
-                  {row.title}
-                </h3>
-                <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-charcoal/50">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {row.locality}, {row.city}
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <Badge tone="neutral" size="sm">
-                  {row.ownershipRole} · {row.lifecycle}
-                </Badge>
-                {row.featured ? (
-                  <Badge tone="warning" size="sm">
-                    Featured
-                  </Badge>
-                ) : null}
-              </div>
-              {row.status === "Rejected" && row.rejectionReason ? (
-                <p className="text-[11px] text-rose-600 font-semibold leading-snug line-clamp-2">
-                  {row.rejectionReason}
-                </p>
-              ) : null}
-            </AdminCard>
+              onToggleFeatured={() => void toggleFeatured(row)}
+              onStatusChange={(status) => {
+                if (status === "Rejected") {
+                  setRejectReason("");
+                  setPendingReject({ id: row.id, title: row.title });
+                  return;
+                }
+                void handleStatusChange(row.id, row.title, status);
+              }}
+              onReject={() => {
+                setRejectReason("");
+                setPendingReject({ id: row.id, title: row.title });
+              }}
+              onDelete={() => setPendingDelete({ id: row.id, title: row.title })}
+            />
           ))}
         </div>
       )}
@@ -386,6 +326,6 @@ export default function AdminProjectsPage() {
           />
         </FormField>
       </ConfirmDialog>
-    </div>
+    </DashboardPage>
   );
 }

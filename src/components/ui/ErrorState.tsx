@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "@/lib/icons/lucide";
 import { Button } from "./Button";
 import { cn } from "@/lib/cn";
 

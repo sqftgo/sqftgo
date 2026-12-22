@@ -17,6 +17,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Alert } from "@/components/ui/Alert";
 import { formatIndianCurrency } from "@/lib/format";
 import {
+  listingPublishAccuracyErrors,
+  isResidentialPropertyType,
+} from "@/lib/property-listing-accuracy";
+import {
   IndianRupee,
   ChevronRight,
   ChevronLeft,
@@ -24,9 +28,12 @@ import {
   X,
   FileCheck,
   CheckCircle2,
-} from "lucide-react";
+} from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 import { uploadPropertyImage } from "@/lib/uploads/propertyImage";
+import { ClientPortalHeader } from "@/components/shared/ClientPortalHeader";
+import { ROUTES } from "@/constants/routes";
+import { PropertyLocationFields } from "@/features/maps";
 
 const STEPS = ["Type & Purpose", "Location", "Specifications", "Photos", "Price & Terms", "Review"];
 
@@ -36,12 +43,20 @@ type PostPropertyWizardProps = {
 
 export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
   const router = useRouter();
-  const { addProperty, isLoggedIn, userEmail, userRole, amenities, sessionReady } = useApp();
-  const { cities, cityOptionsWithoutAll, locationsReady } = useActiveCities();
+  const { addProperty, isLoggedIn, userEmail, userRole, amenities, categories, sessionReady } =
+    useApp();
+  const { cities, cityOptionsWithoutAll, findLocation, locationsReady } = useActiveCities();
   const amenityOptions = useMemo(() => {
     const live = amenities.filter((a) => a.active).map((a) => a.name);
     return live.length > 0 ? live : [...AMENITY_FALLBACK];
   }, [amenities]);
+  const typeOptions = useMemo(() => {
+    const live = categories
+      .filter((c) => c.active)
+      .map((c) => c.name)
+      .filter((name) => (PROPERTY_TYPES as readonly string[]).includes(name));
+    return live.length > 0 ? live : [...PROPERTY_TYPES];
+  }, [categories]);
   const canPost =
     isLoggedIn &&
     (userRole === "admin" ||
@@ -54,7 +69,7 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
     setMounted(true);
     if (!sessionReady) return;
     if (!canPost) {
-      router.push("/login");
+      router.push("/login?next=/post-property");
     }
   }, [canPost, router, sessionReady]);
 
@@ -62,14 +77,22 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [purpose, setPurpose] = useState<"buy" | "sell" | "rent" | "lease">("buy");
+  const [purpose, setPurpose] = useState<"sell" | "rent" | "lease">("sell");
   const [type, setType] = useState<Property["type"]>("Apartment");
   const [city, setCity] = useState("");
+  const [state, setState] = useState("Rajasthan");
+  const [country, setCountry] = useState("India");
   const [locality, setLocality] = useState("");
+  const [formattedAddress, setFormattedAddress] = useState("");
+  const [placeId, setPlaceId] = useState("");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [pinAdjusted, setPinAdjusted] = useState(false);
   const [nearbyHospital, setNearbyHospital] = useState("");
   const [nearbySchool, setNearbySchool] = useState("");
   const [nearbyTransportation, setNearbyTransportation] = useState("");
   const [bhk, setBhk] = useState<string>("3");
+  const [bathrooms, setBathrooms] = useState<string>("2");
   const [size, setSize] = useState<string>("");
   const [furnished, setFurnished] = useState<Property["furnished"]>("Semi-Furnished");
   const [description, setDescription] = useState("");
@@ -79,6 +102,7 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const residential = isResidentialPropertyType(type);
 
   React.useEffect(() => {
     if (!locationsReady || cities.length === 0) return;
@@ -87,15 +111,32 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
     }
   }, [locationsReady, cities, city]);
 
-  if (!mounted || !sessionReady || !canPost) {
+  if (!mounted || !sessionReady) {
     return (
       <div className="container mx-auto px-6 py-20 max-w-xl">
-        {mounted && (
-          <ErrorState
-            title="Access Denied"
-            message="Sign in to list a property. Client listings are limited to 3 and need admin approval."
-          />
-        )}
+        <div className="rounded-3xl border border-sand bg-white px-6 py-16 text-center">
+          <div className="mx-auto mb-4 h-10 w-10 rounded-full border-2 border-terracotta border-t-transparent animate-spin" />
+          <p className="text-sm font-semibold text-charcoal/60">Checking your account…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!canPost) {
+    return (
+      <div className="container mx-auto px-6 py-20 max-w-xl">
+        <ErrorState
+          title="Sign in to list a property"
+          message="Client listings are limited to 3 and need admin approval. Redirecting you to sign in…"
+        />
+        <div className="mt-6 text-center">
+          <Link
+            href="/login?next=/post-property"
+            className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-terracotta text-white text-sm font-bold"
+          >
+            Continue to sign in
+          </Link>
+        </div>
       </div>
     );
   }
@@ -134,10 +175,16 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
       (!locality.trim() ||
         !nearbyHospital.trim() ||
         !nearbySchool.trim() ||
-        !nearbyTransportation.trim())
+        !nearbyTransportation.trim() ||
+        latitude == null ||
+        longitude == null)
     )
       return false;
-    if (currentStep === 2 && !size) return false;
+    if (currentStep === 2) {
+      if (!size || description.trim().length < 40) return false;
+      if (residential && (!bhk || !bathrooms)) return false;
+    }
+    if (currentStep === 3 && uploadedImages.length < 1) return false;
     if (currentStep === 4 && !price) return false;
     return true;
   };
@@ -163,30 +210,40 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    void addProperty({
-      title: `${type !== "Industrial Plot" && type !== "Agricultural Land" && bhk ? bhk + " BHK " : ""
-        }${type} in ${locality}`,
-      price: parseInt(price),
+    const payload = {
+      title: `${residential && bhk ? `${bhk} BHK ` : ""}${type} in ${locality}`.trim(),
+      price: parseInt(price, 10),
       type,
       purpose,
-      bhk: type !== "Industrial Plot" && type !== "Agricultural Land" ? parseInt(bhk) : undefined,
+      bhk: residential ? parseInt(bhk, 10) || undefined : undefined,
+      bathrooms: residential ? parseInt(bathrooms, 10) || undefined : undefined,
       city,
-      locality,
+      state,
+      country,
+      locality: locality.trim(),
+      formattedAddress: formattedAddress.trim() || null,
+      placeId: placeId.trim() || null,
+      latitude,
+      longitude,
+      pinAdjusted,
       nearbyHospital: nearbyHospital.trim(),
       nearbySchool: nearbySchool.trim(),
       nearbyTransportation: nearbyTransportation.trim(),
-      size: parseInt(size),
+      size: parseInt(size, 10),
       furnished,
-      description:
-        description ||
-        `A well-maintained ${bhk ? bhk + " BHK " : ""}${type} located in the pleasant vicinity of ${locality}, ${city}. Ideal for family residence.`,
-      amenities: selectedAmenities.length > 0 ? selectedAmenities : ["Security", "Parking"],
-      images:
-        uploadedImages.length > 0
-          ? uploadedImages
-          : ["https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80"],
-      status: "Pending Review",
-    })
+      description: description.trim(),
+      amenities: selectedAmenities,
+      images: uploadedImages,
+      status: "Pending Review" as const,
+    };
+
+    const accuracyErrors = listingPublishAccuracyErrors(payload);
+    if (accuracyErrors.length > 0) {
+      setError(accuracyErrors[0]);
+      return;
+    }
+
+    void addProperty(payload)
       .then(() => {
         setIsSubmitted(true);
         onSuccess?.();
@@ -209,7 +266,7 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
             <div className="flex flex-col gap-2">
               <span className="font-extrabold text-indigo text-sm">Listing Purpose *</span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {(["buy", "sell", "rent", "lease"] as const).map((mode) => (
+                {(["sell", "rent", "lease"] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
@@ -220,16 +277,13 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
                       }`}
                   >
                     <span className="text-sm capitalize">
-                      {mode === "buy"
-                        ? "For Sale (Buy)"
-                        : mode === "sell"
-                          ? "For Sale (Sell)"
-                          : mode === "rent"
-                            ? "For Rent"
-                            : "For Lease"}
+                      {mode === "sell"
+                        ? "For Sale"
+                        : mode === "rent"
+                          ? "For Rent"
+                          : "For Lease"}
                     </span>
                     <span className="text-[9px] opacity-75 font-semibold leading-tight mt-1">
-                      {mode === "buy" && "Purchase outright"}
                       {mode === "sell" && "List as owner/broker"}
                       {mode === "rent" && "Monthly rent tenancy"}
                       {mode === "lease" && "Long-term lease contract"}
@@ -241,8 +295,11 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
 
             <div className="flex flex-col gap-2">
               <span className="font-extrabold text-indigo text-sm">Property Type *</span>
+              <p className="text-[10px] font-semibold text-charcoal/50">
+                Exact active category names — used by Property Profile badges and Firecrawl filters.
+              </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {PROPERTY_TYPES.map((t) => (
+                {typeOptions.map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -274,7 +331,15 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
               <select
                 id="citySelect"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setCity(next);
+                  const loc = findLocation(next);
+                  if (loc) {
+                    setState(loc.state);
+                    setCountry(loc.country);
+                  }
+                }}
                 className="w-full bg-white border border-sand text-charcoal rounded-xl px-4 py-3 text-sm font-semibold outline-none focus:border-terracotta cursor-pointer"
               >
                 {cityOptionsWithoutAll.map((c) => (
@@ -304,6 +369,39 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
               <span className="text-[10px] text-charcoal/50 font-medium">
                 The sub-locality area or neighborhood
               </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="font-extrabold text-indigo text-sm">Map pin *</span>
+              <span className="text-[10px] font-medium text-charcoal/50">
+                Required so the Property Profile map matches the real site.
+              </span>
+              <PropertyLocationFields
+                address={formattedAddress || locality}
+                cityBias={city}
+                latitude={latitude}
+                longitude={longitude}
+                onAddressChange={setFormattedAddress}
+                onGeoChange={(geo) => {
+                  setFormattedAddress(geo.formattedAddress);
+                  setLatitude(geo.latitude);
+                  setLongitude(geo.longitude);
+                  setPlaceId(geo.placeId || "");
+                  setPinAdjusted(geo.pinAdjusted);
+                  if (geo.locality && !locality.trim()) setLocality(geo.locality);
+                  if (geo.city) {
+                    const match = findLocation(geo.city);
+                    if (match) {
+                      setCity(match.city);
+                      setState(match.state);
+                      setCountry(match.country);
+                    }
+                  }
+                  if (geo.state) setState(geo.state);
+                  if (geo.country) setCountry(geo.country);
+                  setError(null);
+                }}
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -369,9 +467,9 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
             animate={{ opacity: 1, x: 0 }}
             className="flex flex-col gap-6 text-sm"
           >
-            {type !== "Industrial Plot" && type !== "Agricultural Land" && (
+            {residential ? (
               <div className="flex flex-col gap-2">
-                <span className="font-extrabold text-indigo">BHK Layout Size</span>
+                <span className="font-extrabold text-indigo">BHK *</span>
                 <div className="flex gap-2">
                   {["1", "2", "3", "4", "5"].map((bhkVal) => (
                     <button
@@ -388,7 +486,28 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
                   ))}
                 </div>
               </div>
-            )}
+            ) : null}
+
+            {residential ? (
+              <div className="flex flex-col gap-2">
+                <span className="font-extrabold text-indigo">Bathrooms *</span>
+                <div className="flex gap-2">
+                  {["1", "2", "3", "4", "5"].map((bathVal) => (
+                    <button
+                      key={bathVal}
+                      type="button"
+                      onClick={() => setBathrooms(bathVal)}
+                      className={`w-10 h-10 rounded-xl border flex items-center justify-center font-bold text-xs transition-all ${bathrooms === bathVal
+                          ? "bg-terracotta border-terracotta text-white shadow-sm"
+                          : "bg-white border-sand text-charcoal/70 hover:border-terracotta/40 hover:text-terracotta"
+                        }`}
+                    >
+                      {bathVal}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="sizeInput" className="font-extrabold text-indigo">
@@ -408,28 +527,29 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
               />
             </div>
 
-            {type !== "Industrial Plot" && type !== "Agricultural Land" && (
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="furnishSelect" className="font-extrabold text-indigo">
-                  Furnishing State
-                </label>
-                <select
-                  id="furnishSelect"
-                  value={furnished}
-                  onChange={(e) => setFurnished(e.target.value as Property["furnished"])}
-                  className="w-full bg-white border border-sand text-charcoal rounded-xl px-4 py-3 text-sm font-semibold focus:border-terracotta cursor-pointer"
-                >
-                  {FURNISHING_OPTIONS.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="furnishSelect" className="font-extrabold text-indigo">
+                Furnishing *
+              </label>
+              <select
+                id="furnishSelect"
+                value={furnished}
+                onChange={(e) => setFurnished(e.target.value as Property["furnished"])}
+                className="w-full bg-white border border-sand text-charcoal rounded-xl px-4 py-3 text-sm font-semibold focus:border-terracotta cursor-pointer"
+              >
+                {FURNISHING_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="flex flex-col gap-2">
-              <span className="font-extrabold text-indigo">Select Amenities</span>
+              <span className="font-extrabold text-indigo">Amenities (optional)</span>
+              <p className="text-[10px] font-medium text-charcoal/50">
+                Only select features that exist — empty is better than inaccurate.
+              </p>
               <div className="grid grid-cols-2 gap-2">
                 {amenityOptions.map((am) => (
                   <label
@@ -450,16 +570,23 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="descInput" className="font-extrabold text-indigo">
-                Detailed Description
+                Detailed Description *
               </label>
               <textarea
                 id="descInput"
-                rows={3}
+                rows={4}
+                required
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setError(null);
+                }}
                 placeholder="Describe key attractions, surrounding facilities, views..."
                 className="w-full bg-white border border-sand rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:border-terracotta text-charcoal resize-none"
               />
+              <span className="text-[10px] font-medium text-charcoal/50">
+                At least 40 characters — shown under About this Property.
+              </span>
             </div>
           </motion.div>
         );
@@ -471,7 +598,10 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
             animate={{ opacity: 1, x: 0 }}
             className="flex flex-col gap-6"
           >
-            <span className="font-extrabold text-indigo text-sm">Upload Photos</span>
+            <span className="font-extrabold text-indigo text-sm">Upload Photos *</span>
+            <p className="text-[10px] font-medium text-charcoal/50 -mt-3">
+              Real photos only — placeholder stock images are blocked so the Property Profile stays accurate.
+            </p>
 
             <input
               ref={fileInputRef}
@@ -647,7 +777,7 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
   };
 
   return (
-    <div className="container mx-auto px-4 md:px-6 max-w-3xl pb-20 pt-6">
+    <div className="max-w-6xl mx-auto px-4 py-8 md:py-10 pb-20">
       <AnimatePresence mode="wait">
         {!isSubmitted ? (
           <motion.div
@@ -655,16 +785,20 @@ export function PostPropertyWizard({ onSuccess }: PostPropertyWizardProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex flex-col"
+            className="flex flex-col max-w-3xl mx-auto w-full"
           >
-            <div className="text-center mb-8">
-              <h1 className="text-3xl md:text-4xl font-serif font-black text-indigo tracking-tight">
-                List Your Property
-              </h1>
-              <p className="text-sm text-charcoal/60 mt-1.5 font-medium">
-                Complete the 6-step form below to list your heritage property or plot.
-              </p>
-            </div>
+            <ClientPortalHeader
+              title="Post Property"
+              description="Complete the 6-step form to list your home, plot, or commercial space."
+              actions={
+                <Link
+                  href={ROUTES.myListings}
+                  className="text-xs font-bold text-indigo hover:underline"
+                >
+                  My listings
+                </Link>
+              }
+            />
 
             <StepProgress currentStep={currentStep} steps={STEPS} />
 
