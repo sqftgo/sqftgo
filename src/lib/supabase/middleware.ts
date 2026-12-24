@@ -8,6 +8,10 @@ import {
   hasServiceRoleKey,
   getServiceRoleKey,
 } from "./env";
+import {
+  applySupabaseCacheHeaders,
+  copySupabaseSession,
+} from "./cache-headers";
 
 type AppRole = "user" | "broker" | "admin";
 
@@ -105,7 +109,7 @@ export async function updateSession(request: NextRequest) {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         supabaseResponse = NextResponse.next({
           request: { headers: requestHeaders },
@@ -113,6 +117,7 @@ export async function updateSession(request: NextRequest) {
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options)
         );
+        applySupabaseCacheHeaders(supabaseResponse, headers);
       },
     },
   });
@@ -140,7 +145,10 @@ export async function updateSession(request: NextRequest) {
           const maintUrl = request.nextUrl.clone();
           maintUrl.pathname = "/maintenance";
           maintUrl.search = "";
-          return NextResponse.redirect(maintUrl);
+          return copySupabaseSession(
+            supabaseResponse,
+            NextResponse.redirect(maintUrl)
+          );
         }
       }
     } catch {
@@ -156,7 +164,10 @@ export async function updateSession(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    return copySupabaseSession(
+      supabaseResponse,
+      NextResponse.redirect(loginUrl)
+    );
   }
 
   const profile = await readProfileRole(supabase, url, user.id);
@@ -167,21 +178,30 @@ export async function updateSession(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    return copySupabaseSession(
+      supabaseResponse,
+      NextResponse.redirect(loginUrl)
+    );
   }
 
   if (isAdminRoute && role !== "admin") {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
     homeUrl.search = "";
-    return NextResponse.redirect(homeUrl);
+    return copySupabaseSession(
+      supabaseResponse,
+      NextResponse.redirect(homeUrl)
+    );
   }
 
   if (isDealerDashboard && role !== "broker" && role !== "admin") {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
     homeUrl.search = "";
-    return NextResponse.redirect(homeUrl);
+    return copySupabaseSession(
+      supabaseResponse,
+      NextResponse.redirect(homeUrl)
+    );
   }
 
   return supabaseResponse;

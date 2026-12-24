@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   const email = body.email?.trim().toLowerCase() ?? "";
   if (!email) return jsonError("Email is required");
 
-  const { supabase } = createRouteClient(request);
+  const { supabase, applyCookies } = createRouteClient(request);
   const siteUrl = getSiteUrl(request);
 
   // Always return ok to avoid email enumeration. Log/ignore provider errors.
@@ -41,5 +41,5 @@ export async function POST(request: NextRequest) {
     console.warn("[forgot-password]", error.message);
   }
 
-  return jsonOk({ ok: true });
+  return applyCookies(jsonOk({ ok: true }));
 }

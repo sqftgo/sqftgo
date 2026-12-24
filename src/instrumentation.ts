@@ -13,15 +13,15 @@ export async function onRequestError(
   if (context.routeType && context.routeType !== "route") return;
 
   const { notifyApiFailure } = await import("@/lib/ops/api-alert");
-  const message = error instanceof Error ? error.message : "Unhandled API error";
-  const detail = error instanceof Error ? error.stack : String(error);
+  const { summarizeError } = await import("@/lib/ops/redact");
+  const { errorName, summary } = summarizeError(error);
 
   notifyApiFailure({
     path,
     method: request.method,
     status: 500,
-    message,
-    detail,
+    message: summary,
+    detail: errorName,
     source: "uncaught",
   });
 }

@@ -271,16 +271,18 @@ export async function POST(request: NextRequest) {
 
   // Email confirmation required — no session yet
   if (!data.session) {
-    return NextResponse.json(
-      {
-        status: "confirm_email",
-        email,
-        message: "Check your email to confirm your account before signing in.",
-        phone: national,
-        countryCode: country,
-        mobileVerified: true,
-      },
-      { status: 201 }
+    return applyCookies(
+      NextResponse.json(
+        {
+          status: "confirm_email",
+          email,
+          message: "Check your email to confirm your account before signing in.",
+          phone: national,
+          countryCode: country,
+          mobileVerified: true,
+        },
+        { status: 201 }
+      )
     );
   }
 
