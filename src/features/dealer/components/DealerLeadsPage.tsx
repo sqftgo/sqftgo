@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { DealerInquiriesPanel } from "@/features/inquiries";
 import { DealerMessagesPanel } from "@/features/messages";
-import { Button, PageLoader } from "@/components/ui";
+import { Button } from "@/components/ui";
+import { DealerLeadsSkeleton } from "@/features/dealer/components/DealerLeadsSkeleton";
 import { DashboardPage } from "@/components/layout/DashboardPage";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/cn";
@@ -40,7 +41,7 @@ function parseLane(value: string | null): LeadLane {
 
 export function DealerLeadsPage() {
   return (
-    <React.Suspense fallback={<PageLoader label="Loading leads…" />}>
+    <React.Suspense fallback={<DealerLeadsSkeleton />}>
       <DealerLeadsContent />
     </React.Suspense>
   );
@@ -49,7 +50,7 @@ export function DealerLeadsPage() {
 function DealerLeadsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { inquiries } = useApp();
+  const { inquiries, inquiriesReady, sessionReady } = useApp();
   const lane = parseLane(searchParams.get("tab"));
 
   const newCount = useMemo(
@@ -69,6 +70,10 @@ function DealerLeadsContent() {
       ),
     [inquiries]
   );
+
+  if (!sessionReady || !inquiriesReady) {
+    return <DealerLeadsSkeleton />;
+  }
 
   const setLane = (next: LeadLane) => {
     const href =

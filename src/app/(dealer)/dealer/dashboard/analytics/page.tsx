@@ -19,13 +19,13 @@ import {
   CityDonutChart,
   CustomSelect,
   ErrorState,
-  GlobalLoading,
   KpiGrid,
   MonthlyTrendChart,
   Panel,
   StatCard,
 } from "@/components/ui";
 import { DashboardPage } from "@/components/layout/DashboardPage";
+import { DealerAnalyticsSkeleton } from "@/features/dealer/components/DealerAnalyticsSkeleton";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/cn";
 import { formatIndianCurrency } from "@/lib/format";
@@ -128,12 +128,8 @@ export default function DealerAnalyticsPage() {
     return [...filteredListings].sort((a, b) => b.inquiryCount - a.inquiryCount);
   }, [filteredListings]);
 
-  if (loading) {
-    return (
-      <DashboardPage>
-        <GlobalLoading label="Loading your analytics…" />
-      </DashboardPage>
-    );
+  if (loading && !data) {
+    return <DealerAnalyticsSkeleton />;
   }
 
   if (error || !data || !kpis) {
