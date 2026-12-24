@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server";
 import { authenticateApiRequest, jsonError, jsonOk } from "@/lib/api/auth";
 import { canAccessDealerDashboard } from "@/lib/authz";
-import { getPartnerPlan } from "@/features/billing/plans";
+import { getPartnerPlan, isPurchasablePartnerPlan } from "@/features/billing/plans";
 import { createRazorpayOrder } from "@/lib/razorpay/client";
 import { getRazorpayKeyIdPublic, isRazorpayConfigured } from "@/lib/razorpay/config";
 import { createSubscriptionOrderSchema } from "@/lib/validation/billing";
@@ -47,6 +47,9 @@ export async function POST(request: NextRequest) {
 
   const plan = getPartnerPlan(parsed.data.planId);
   if (!plan) return jsonError("Unknown plan", 400);
+  if (!isPurchasablePartnerPlan(plan.id)) {
+    return jsonError("This plan is not available. Choose Pilot (₹20) or Starter (₹99).", 400);
+  }
 
   const supabase = createServiceClient();
   const receipt = `sub_${user.id.slice(0, 8)}_${Date.now().toString(36)}`;
