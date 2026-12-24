@@ -42,9 +42,9 @@ import {
   Badge,
   Button,
   ErrorState,
-  GlobalLoading,
   Panel,
 } from "@/components/ui";
+import { DealerBillingSkeleton } from "@/features/dealer/components/DealerBillingSkeleton";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/constants/routes";
 import { DashboardPage } from "@/components/layout/DashboardPage";
@@ -193,7 +193,7 @@ export function DealerBillingPage() {
     }
   };
 
-  if (loading) return <GlobalLoading label="Loading plans & billing…" />;
+  if (loading && !overview) return <DealerBillingSkeleton />;
   if (error && !overview) return <ErrorState message={error} onRetry={() => void load()} />;
 
   const plan = getPartnerPlan("pilot") ?? PARTNER_PLANS[0];

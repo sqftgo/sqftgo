@@ -12,8 +12,8 @@ import {
   DashboardPageHeader,
   EmptyState,
   ErrorState,
-  GlobalLoading,
 } from "@/components/ui";
+import { DealerProjectsSkeleton } from "@/features/dealer/components/DealerProjectsSkeleton";
 import { DashboardPage } from "@/components/layout/DashboardPage";
 import { Building2, Edit2, FolderKanban, Plus, Trash2 } from "@/lib/icons/lucide";
 import { motion } from "framer-motion";
@@ -119,7 +119,7 @@ export function DealerProjectsManager() {
         ? "Projects still being filled in — finish inventory, pricing, and photos."
         : "Submitted for admin review or returned with feedback.";
 
-  if (loading) return <GlobalLoading label="Loading projects…" />;
+  if (loading) return <DealerProjectsSkeleton />;
   if (query.isError) {
     return (
       <ErrorState
