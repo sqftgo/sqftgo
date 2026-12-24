@@ -12,7 +12,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SESSION_STORAGE_KEY } from "@/constants/demoAccounts";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/client";
-import { queryKeys } from "@/lib/queryKeys";
 import {
   authService,
   type AuthSession,
@@ -107,6 +106,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const wipeAccountQueryCache = useCallback(() => {
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -144,9 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === "SIGNED_OUT") {
         applySession(null);
         clearLocalUiPrefsOnLogout();
-        void queryClient.invalidateQueries({ queryKey: queryKeys.properties.all });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.dealers.all });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers.all });
+        wipeAccountQueryCache();
         return;
       }
       if (
@@ -169,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, [applySession, clearLocalUiPrefsOnLogout, queryClient]);
+  }, [applySession, clearLocalUiPrefsOnLogout, wipeAccountQueryCache]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -223,9 +225,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       applySession(null);
       clearLocalUiPrefsOnLogout();
-      void queryClient.invalidateQueries();
+      wipeAccountQueryCache();
     }
-  }, [applySession, clearLocalUiPrefsOnLogout, queryClient]);
+  }, [applySession, clearLocalUiPrefsOnLogout, wipeAccountQueryCache]);
 
   const updateProfile = useCallback(
     async (input: {
