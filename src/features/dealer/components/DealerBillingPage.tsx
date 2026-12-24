@@ -5,13 +5,11 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   BadgeCheck,
-  CalendarCheck,
   Check,
   ChevronDown,
   ChevronUp,
   CreditCard,
   HelpCircle,
-  IndianRupee,
   ListChecks,
   PackagePlus,
   ShieldCheck,
@@ -21,7 +19,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import {
   getPartnerPlan,
-  PARTNER_PLANS,
+  PUBLIC_PARTNER_PLANS,
   formatPlanPrice,
   type PartnerPlanId,
 } from "@/features/billing/plans";
@@ -53,7 +51,7 @@ type BillingLane = "overview" | "plan" | "packs" | "help";
 
 const LANES: Array<{ id: BillingLane; label: string; description: string }> = [
   { id: "overview", label: "Overview", description: "Status & listing slots" },
-  { id: "plan", label: "Partner plan", description: "₹99 / month subscription" },
+  { id: "plan", label: "Partner plan", description: "₹20 or ₹99 / month" },
   { id: "packs", label: "Listing packs", description: "One-time slot add-ons" },
   { id: "help", label: "Billing help", description: "Payments & FAQs" },
 ];
@@ -61,7 +59,7 @@ const LANES: Array<{ id: BillingLane; label: string; description: string }> = [
 const FAQS = [
   {
     q: "Is this a monthly subscription or one-time payment?",
-    a: "It's a monthly subscription at ₹99/month. Your plan auto-renews every 30 days. You can cancel anytime before renewal.",
+    a: "It's a monthly subscription — Pilot at ₹20/month or Starter at ₹99/month. Your plan auto-renews every 30 days. You can cancel anytime before renewal.",
   },
   {
     q: "What happens when I subscribe?",
@@ -196,9 +194,8 @@ export function DealerBillingPage() {
   if (loading && !overview) return <DealerBillingSkeleton />;
   if (error && !overview) return <ErrorState message={error} onRetry={() => void load()} />;
 
-  const plan = getPartnerPlan("pilot") ?? PARTNER_PLANS[0];
-  const isCurrent = activePlanId === plan.id;
-  const isBusy = busyPlan === plan.id;
+  const currentPlan = activePlanId ? getPartnerPlan(activePlanId) : undefined;
+  const hasActivePlan = Boolean(currentPlan);
   const sub = overview?.subscription;
 
   return (
@@ -231,7 +228,7 @@ export function DealerBillingPage() {
               onClick={() => setLane("plan")}
             >
               <Zap className="h-3.5 w-3.5" />
-              {isCurrent ? "View plan" : "Subscribe"}
+              {hasActivePlan ? "View plan" : "Subscribe"}
             </Button>
           </div>
         </div>
@@ -303,7 +300,7 @@ export function DealerBillingPage() {
                   </div>
                   <p className="font-serif text-xl font-black text-indigo">
                     {sub?.status === "active"
-                      ? "SqftGo Starter · ₹99 / month"
+                      ? `${currentPlan?.name ?? "Partner"} · ${formatPlanPrice(sub.amountPaise)} / month`
                       : "No active partner plan"}
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-charcoal/55">
@@ -314,7 +311,7 @@ export function DealerBillingPage() {
                 </div>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => setLane("plan")}>
-                {isCurrent ? "Manage plan" : "Choose plan"}
+                {hasActivePlan ? "Manage plan" : "Choose plan"}
               </Button>
             </div>
           </Panel>
@@ -400,107 +397,75 @@ export function DealerBillingPage() {
       ) : null}
 
       {lane === "plan" ? (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-[2rem] border-2 border-indigo bg-white shadow-[0_4px_60px_-12px_rgba(47,58,95,0.25)] ring-4 ring-indigo/8"
-        >
-          <div className="relative z-10 p-8 md:p-10">
-            <div className="mb-8 flex items-start justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo text-white shadow-md shadow-indigo/30">
-                  <Zap className="h-7 w-7" />
-                </div>
-                <div>
-                  <p className="mb-0.5 text-[10px] font-black uppercase tracking-[0.2em] text-charcoal/40">
-                    SqftGo Partner
-                  </p>
-                  <h2 className="font-serif text-2xl font-black leading-none text-indigo">
-                    {plan.name} Plan
-                  </h2>
-                  <p className="mt-1 text-sm font-medium text-charcoal/55">{plan.tagline}</p>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-xl bg-indigo px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white shadow-sm">
-                {plan.badge}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
-              <div className="flex flex-col gap-6">
-                <div>
-                  <div className="flex items-end gap-2">
-                    <span className="font-serif text-6xl font-black leading-none tracking-tight text-indigo tabular-nums">
-                      ₹99
-                    </span>
-                    <span className="pb-1 text-base font-semibold text-charcoal/45">/month</span>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {PUBLIC_PARTNER_PLANS.map((offer) => {
+            const selected = activePlanId === offer.id;
+            const busy = busyPlan === offer.id;
+            return (
+              <motion.div
+                key={offer.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={cn(
+                  "relative overflow-hidden rounded-[2rem] border-2 bg-white p-6 shadow-[0_4px_40px_-16px_rgba(47,58,95,0.2)] md:p-8",
+                  offer.highlighted
+                    ? "border-indigo ring-4 ring-indigo/8"
+                    : "border-indigo/15"
+                )}
+              >
+                <div className="mb-6 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-charcoal/40">
+                      SqftGo Partner
+                    </p>
+                    <h2 className="mt-1 font-serif text-2xl font-black text-indigo">{offer.name}</h2>
+                    <p className="mt-1 text-sm font-medium text-charcoal/55">{offer.tagline}</p>
                   </div>
-                  <p className="mt-1 text-xs font-semibold text-charcoal/45">
-                    Billed monthly · Cancel anytime · No setup fee
-                  </p>
+                  {offer.badge ? (
+                    <span className="shrink-0 rounded-xl bg-indigo px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white">
+                      {offer.badge}
+                    </span>
+                  ) : null}
                 </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { icon: IndianRupee, label: "₹99 flat", sub: "No hidden charges" },
-                    { icon: CalendarCheck, label: "30-day cycle", sub: "Auto-renews monthly" },
-                    { icon: BadgeCheck, label: "RERA verified", sub: "Trusted platform" },
-                    { icon: Sparkles, label: "Instant access", sub: "Active after payment" },
-                  ].map(({ icon: ChipIcon, label, sub }) => (
-                    <div
-                      key={label}
-                      className="flex items-start gap-2.5 rounded-xl border border-indigo/10 bg-indigo/[0.03] p-3"
-                    >
-                      <ChipIcon className="mt-0.5 h-4 w-4 shrink-0 text-indigo" />
-                      <div>
-                        <p className="text-[11px] font-black text-indigo">{label}</p>
-                        <p className="text-[10px] font-medium text-charcoal/50">{sub}</p>
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex items-end gap-2">
+                  <span className="font-serif text-5xl font-black leading-none tracking-tight text-indigo tabular-nums">
+                    {formatPlanPrice(offer.amountPaise)}
+                  </span>
+                  <span className="pb-1 text-sm font-semibold text-charcoal/45">/month</span>
                 </div>
-
-                <Button
-                  fullWidth
-                  size="lg"
-                  variant="primary"
-                  disabled={isCurrent || isBusy || Boolean(busyPlan)}
-                  onClick={() => void handleSubscribe(plan.id)}
-                  className="py-4 text-base font-black shadow-lg shadow-indigo/25 active:scale-[0.97]"
-                >
-                  {isCurrent
-                    ? "✓ Current active plan"
-                    : isBusy
-                      ? "Opening checkout…"
-                      : overview?.billingEnabled
-                        ? "Subscribe · ₹99 / month"
-                        : "Configure Razorpay to pay"}
-                </Button>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-charcoal/35">
-                  Everything included
+                <p className="mt-1 text-xs font-semibold text-charcoal/45">
+                  Billed monthly · Cancel anytime
                 </p>
-                <ul className="space-y-2.5">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-center gap-3">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-emerald-200/60 bg-emerald-500/15 text-emerald-600">
+                <ul className="mt-5 space-y-2">
+                  {offer.features.map((feature) => (
+                    <li key={feature} className="flex items-center gap-2.5">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
                         <Check className="h-3 w-3 stroke-[3]" />
                       </span>
                       <span className="text-sm font-semibold text-charcoal/75">{feature}</span>
                     </li>
                   ))}
                 </ul>
-                <div className="mt-4 rounded-2xl border border-terracotta/15 bg-terracotta/5 p-4 text-xs font-semibold leading-relaxed text-charcoal/65">
-                  <strong className="font-black text-terracotta">No risk.</strong> Cancel before
-                  renewal and you will not be charged again. Listings stay live until the period
-                  ends.
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+                <Button
+                  fullWidth
+                  size="lg"
+                  variant={offer.highlighted ? "primary" : "secondary"}
+                  disabled={selected || Boolean(busyPlan)}
+                  onClick={() => void handleSubscribe(offer.id)}
+                  className="mt-6 py-4 text-base font-black"
+                >
+                  {selected
+                    ? "Current plan"
+                    : busy
+                      ? "Opening checkout…"
+                      : overview?.billingEnabled
+                        ? `Subscribe · ${formatPlanPrice(offer.amountPaise)} / month`
+                        : "Configure Razorpay to pay"}
+                </Button>
+              </motion.div>
+            );
+          })}
+        </div>
       ) : null}
 
       {lane === "packs" ? (
