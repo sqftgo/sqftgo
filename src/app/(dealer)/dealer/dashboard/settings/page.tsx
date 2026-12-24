@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/constants/routes";
 import { DashboardPage } from "@/components/layout/DashboardPage";
+import { DealerSettingsSkeleton } from "@/features/dealer/components/DealerSettingsSkeleton";
 
 type SettingsSection = "account" | "security" | "notifications" | "privacy" | "danger";
 
@@ -47,7 +48,7 @@ const SECTIONS: Array<{
 ];
 
 export default function DealerSettingsPage() {
-  const { userEmail } = useApp();
+  const { userEmail, sessionReady } = useApp();
   const [section, setSection] = useState<SettingsSection>("account");
   const [saved, setSaved] = useState(false);
   const [saveMessage, setSaveMessage] = useState(
@@ -100,6 +101,10 @@ export default function DealerSettingsPage() {
       setResetBusy(false);
     }
   };
+
+  if (!sessionReady) {
+    return <DealerSettingsSkeleton />;
+  }
 
   const handleDeactivate = () => {
     setDeactivateConfirmOpen(false);
