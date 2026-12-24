@@ -17,8 +17,8 @@ import {
   DashboardPageHeader,
   EmptyState,
   ErrorState,
-  GlobalLoading,
 } from "@/components/ui";
+import { DealerDraftsSkeleton } from "@/features/dealer/components/DealerDraftsSkeleton";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/constants/routes";
 import { DashboardPage } from "@/components/layout/DashboardPage";
@@ -57,7 +57,7 @@ export function DealerDraftsPage() {
     (propertiesQuery.isPending && !propertiesQuery.data) ||
     (projectsQuery.isPending && !projectsQuery.data);
 
-  if (loading) return <GlobalLoading label="Loading drafts…" />;
+  if (loading) return <DealerDraftsSkeleton />;
 
   if (propertiesQuery.isError || projectsQuery.isError) {
     return (
