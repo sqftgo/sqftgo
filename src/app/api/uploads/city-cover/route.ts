@@ -5,6 +5,10 @@ import {
   isAllowedImageMime,
   verifyAllowedImageBytes,
 } from "@/lib/security/image-magic";
+import {
+  CITY_COVER_MAX_EDGE,
+  processPublicImage,
+} from "@/lib/security/process-public-image";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasServiceRoleKey, hasSupabaseEnv } from "@/lib/supabase/env";
 import { mapLocationRow } from "@/lib/mappers/catalog";
@@ -57,6 +61,13 @@ export async function POST(request: NextRequest) {
   const checked = verifyAllowedImageBytes(bytes, file.type);
   if (!checked.ok) return jsonError(checked.error);
 
+  let processed;
+  try {
+    processed = await processPublicImage(bytes, CITY_COVER_MAX_EDGE);
+  } catch {
+    return jsonError("Could not process image");
+  }
+
   const admin = createServiceClient();
   const { data: location, error: locError } = await admin
     .from("locations")
@@ -69,10 +80,10 @@ export async function POST(request: NextRequest) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  const path = `${slug || locationId}/${crypto.randomUUID()}.${extForImageMime(checked.mime)}`;
+  const path = `${slug || locationId}/${crypto.randomUUID()}.${extForImageMime(processed.mime)}`;
 
-  const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, bytes, {
-    contentType: checked.mime,
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, processed.buffer, {
+    contentType: processed.mime,
     upsert: false,
   });
   if (uploadError) return jsonError(uploadError.message, 500);
