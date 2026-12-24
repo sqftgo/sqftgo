@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/types/database";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { applySupabaseCacheHeaders } from "@/lib/supabase/cache-headers";
 
 type CookieToSet = {
   name: string;
@@ -19,6 +20,7 @@ type CookieToSet = {
 export function createRouteClient(request: NextRequest) {
   const { url, anonKey } = getSupabaseEnv();
   const pending: CookieToSet[] = [];
+  let pendingHeaders: Record<string, string> = {};
 
   const supabase = createServerClient<Database>(url, anonKey, {
     cookies: {
@@ -32,12 +34,13 @@ export function createRouteClient(request: NextRequest) {
         }
         return Array.from(map.values());
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         for (const cookie of cookiesToSet) {
           const idx = pending.findIndex((p) => p.name === cookie.name);
           if (idx >= 0) pending[idx] = cookie;
           else pending.push(cookie);
         }
+        if (headers) pendingHeaders = { ...pendingHeaders, ...headers };
       },
     },
   });
@@ -48,6 +51,9 @@ export function createRouteClient(request: NextRequest) {
       pending.forEach(({ name, value, options }) => {
         response.cookies.set(name, value, options);
       });
+      if (pending.length > 0) {
+        applySupabaseCacheHeaders(response, pendingHeaders);
+      }
       return response;
     },
   };
