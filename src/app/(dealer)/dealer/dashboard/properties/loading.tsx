@@ -1,5 +1,5 @@
-import { GlobalLoading } from "@/components/ui";
+import { DealerPropertiesSkeleton } from "@/features/dealer/components/DealerPropertiesSkeleton";
 
 export default function Loading() {
-  return <GlobalLoading label="Loading your listings…" />;
+  return <DealerPropertiesSkeleton />;
 }

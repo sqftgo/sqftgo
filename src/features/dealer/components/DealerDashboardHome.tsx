@@ -26,9 +26,9 @@ import {
   Avatar,
   Badge,
   Button,
-  GlobalLoading,
   Panel,
 } from "@/components/ui";
+import { DealerOverviewSkeleton } from "@/features/dealer/components/DealerOverviewSkeleton";
 import { cn } from "@/lib/cn";
 import { DashboardPage } from "@/components/layout/DashboardPage";
 
@@ -41,17 +41,21 @@ function greetingForHour(hour: number) {
 export function DealerDashboardHome() {
   const {
     inquiries,
+    inquiriesReady,
     userEmail,
     userProfile,
     directoryProfiles,
     visits,
+    visitsReady,
     updateVisit,
+    sessionReady,
   } = useApp();
 
   const mineQuery = usePropertiesQuery({ mine: true, limit: 100, offset: 0 });
   const myProperties = mineQuery.data?.items ?? [];
 
   const [quota, setQuota] = useState<DealerListingQuotaView | null>(null);
+  const [quotaReady, setQuotaReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +66,9 @@ export function DealerDashboardHome() {
       })
       .catch(() => {
         if (!cancelled) setQuota(null);
+      })
+      .finally(() => {
+        if (!cancelled) setQuotaReady(true);
       });
     return () => {
       cancelled = true;
@@ -228,8 +235,15 @@ export function DealerDashboardHome() {
     },
   ];
 
-  if (mineQuery.isPending && !mineQuery.data) {
-    return <GlobalLoading label="Loading dashboard…" />;
+  const overviewLoading =
+    !sessionReady ||
+    (mineQuery.isPending && !mineQuery.data) ||
+    !inquiriesReady ||
+    !visitsReady ||
+    !quotaReady;
+
+  if (overviewLoading) {
+    return <DealerOverviewSkeleton />;
   }
 
   return (

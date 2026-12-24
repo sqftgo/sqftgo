@@ -2,11 +2,11 @@
 
 import { Suspense } from "react";
 import { DealerPropertiesManager } from "@/features/dealer/components/DealerPropertiesManager";
-import { GlobalLoading } from "@/components/ui";
+import { DealerPropertiesSkeleton } from "@/features/dealer/components/DealerPropertiesSkeleton";
 
 export default function DealerPropertiesPage() {
   return (
-    <Suspense fallback={<GlobalLoading label="Loading properties…" />}>
+    <Suspense fallback={<DealerPropertiesSkeleton />}>
       <DealerPropertiesManager />
     </Suspense>
   );
