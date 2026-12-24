@@ -8,7 +8,7 @@ function defaultFrom(): string {
   return (
     process.env.MAIL_FROM?.trim() ||
     process.env.RESEND_FROM?.trim() ||
-    "SqftGo Alerts <onboarding@resend.dev>"
+    "SqftGo <onboarding@resend.dev>"
   );
 }
 
@@ -68,8 +68,8 @@ async function sendMailjet(message: MailMessage): Promise<MailSendResult> {
   const fromEmail =
     process.env.MAILJET_FROM_EMAIL?.trim() ||
     process.env.MAIL_FROM_EMAIL?.trim() ||
-    "alerts@sqftgo.com";
-  const fromName = process.env.MAILJET_FROM_NAME?.trim() || "SqftGo Alerts";
+    "sqftgo@gmail.com";
+  const fromName = process.env.MAILJET_FROM_NAME?.trim() || "SqftGo";
 
   const auth = Buffer.from(`${key}:${secret}`).toString("base64");
   const res = await fetch("https://api.mailjet.com/v3.1/send", {
@@ -102,74 +102,31 @@ async function sendMailjet(message: MailMessage): Promise<MailSendResult> {
   return { ok: true, provider: "mailjet" };
 }
 
-/** Optional MSG91 Email API (v5). Used only if configured. */
-async function sendMsg91(message: MailMessage): Promise<MailSendResult> {
-  const authKey =
-    process.env.MSG91_EMAIL_AUTH_KEY?.trim() || process.env.MSG91_AUTH_KEY?.trim();
-  const domain = process.env.MSG91_EMAIL_DOMAIN?.trim();
-  const fromEmail =
-    process.env.MSG91_EMAIL_FROM?.trim() || process.env.MAIL_FROM_EMAIL?.trim();
-  if (!authKey || !domain || !fromEmail) {
-    return { ok: false, error: "MSG91 email env incomplete" };
-  }
-
-  const to = asList(message.to);
-  if (!to.length) return { ok: false, error: "No recipients" };
-
-  const res = await fetch("https://control.msg91.com/api/v5/email/send", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      authkey: authKey,
-    },
-    body: JSON.stringify({
-      recipients: to.map((email) => ({ to: [{ email }], variables: {} })),
-      from: { email: fromEmail },
-      domain,
-      subject: message.subject,
-      body: {
-        type: message.html ? "html" : "text",
-        content: message.html || message.text,
-      },
-    }),
-  });
-
-  const body = await res.text().catch(() => "");
-  if (!res.ok) {
-    return {
-      ok: false,
-      provider: "msg91",
-      error: `MSG91 email ${res.status}: ${body.slice(0, 300)}`,
-    };
-  }
-  return { ok: true, provider: "msg91" };
-}
-
 function mailConfigured(): boolean {
   return Boolean(
     process.env.RESEND_API_KEY?.trim() ||
-      (process.env.MAILJET_API_KEY?.trim() && process.env.MAILJET_API_SECRET?.trim()) ||
-      ((process.env.MSG91_EMAIL_AUTH_KEY?.trim() || process.env.MSG91_AUTH_KEY?.trim()) &&
-        process.env.MSG91_EMAIL_DOMAIN?.trim() &&
-        (process.env.MSG91_EMAIL_FROM?.trim() || process.env.MAIL_FROM_EMAIL?.trim())),
+      (process.env.MAILJET_API_KEY?.trim() && process.env.MAILJET_API_SECRET?.trim())
   );
 }
 
 /**
- * Send mail: Resend → Mailjet → MSG91.
- * Skips quietly when no provider env is set (ready for later ops config).
+ * Send mail: Mailjet (primary) → Resend (secondary).
+ * Pass `provider` to force one service (no fallback).
+ * Skips quietly when no provider env is set.
  */
 export async function sendMail(message: MailMessage): Promise<MailSendResult> {
   if (!mailConfigured()) {
     return { ok: false, skipped: true, error: "No mail provider configured" };
   }
 
-  const attempts: Array<() => Promise<MailSendResult>> = [
-    () => sendResend(message),
-    () => sendMailjet(message),
-    () => sendMsg91(message),
-  ];
+  const byName = {
+    mailjet: () => sendMailjet(message),
+    resend: () => sendResend(message),
+  } as const;
+
+  const attempts: Array<() => Promise<MailSendResult>> = message.provider
+    ? [byName[message.provider]]
+    : [byName.mailjet, byName.resend];
 
   let last: MailSendResult = { ok: false, error: "No provider attempted" };
   for (const attempt of attempts) {

@@ -13,14 +13,13 @@ Auth-specific checklist: see also [`AUTH_REMAINING.md`](./AUTH_REMAINING.md).
 
 | Priority | Provider | Free monthly limit (approx.) | Role |
 |----------|----------|------------------------------|------|
-| 1st | **Resend** | ~**3,000** emails / month | Primary sender |
-| 2nd | **Mailjet** | ~**6,000** emails / month | Fallback when Resend free quota is exhausted |
-| 3rd | **MSG91 Email** (optional) | per MSG91 plan | Last fallback if configured |
+| 1st | **Mailjet** | ~**6,000** emails / month | Primary sender |
+| 2nd | **Resend** | ~**3,000** emails / month | Fallback when Mailjet quota is exhausted |
 
 **How mail send works (code shipped):**
 
-1. `src/lib/mail/send.ts` tries **Resend → Mailjet → MSG91** automatically.
-2. When Resend hits free limit / 429, next provider is tried so mail can continue.
+1. `src/lib/mail/send.ts` tries **Mailjet → Resend** automatically.
+2. When Mailjet hits free limit / 429, Resend is tried so mail can continue.
 3. Do not commit API keys; keep secrets in env only (see `.env.example`).
 
 **API failure alerts (code shipped — reactive, not a poller):**
@@ -32,19 +31,18 @@ Auth-specific checklist: see also [`AUTH_REMAINING.md`](./AUTH_REMAINING.md).
 
 **Still needed (ops — when mail service is available):**
 
-1. Create Resend account + API key; verify sending domain (SPF/DKIM); set `RESEND_API_KEY` + `RESEND_FROM`
-2. Create Mailjet account + API key/secret; verify sender; set `MAILJET_API_KEY` + `MAILJET_API_SECRET` + `MAILJET_FROM_EMAIL`
-3. Optional: MSG91 Email domain + `MSG91_EMAIL_*` (or reuse `MSG91_AUTH_KEY` with email domain/from)
-4. Set production env on Vercel: mail keys + `API_ALERT_EMAIL=bhaveshanjana58@gmail.com`
-5. Confirm free-tier numbers in each dashboard before launch (limits can change)
-6. Smoke test: force a 500 on a non-critical API in staging with mail configured → confirm inbox message
-7. Confirm current free-tier numbers again after first production week
+1. Create Mailjet account + API key/secret; verify sender; set `MAILJET_API_KEY` + `MAILJET_API_SECRET` + `MAILJET_FROM_EMAIL`
+2. Create Resend account + API key; verify sending domain (SPF/DKIM); set `RESEND_API_KEY` + `RESEND_FROM`
+3. Set production env on Vercel: mail keys + `API_ALERT_EMAIL=bhaveshanjana58@gmail.com`
+4. Confirm free-tier numbers in each dashboard before launch (limits can change)
+5. Smoke test: force a 500 on a non-critical API in staging with mail configured → confirm inbox message
+6. Confirm current free-tier numbers again after first production week
 
 **Out of scope until then:** paid Resend/Mailjet plans, full ESP analytics, marketing blasts, third-party uptime monitors.
 
 **Resume prompt:**
 
-> Read `@docs/REMAINING.md` transactional email + API alerts section and finish Resend/Mailjet (optional MSG91) env + DNS so API 5xx alerts reach bhaveshanjana58@gmail.com.
+> Read `@docs/REMAINING.md` transactional email + API alerts section and finish Mailjet + Resend env + DNS so API 5xx alerts reach bhaveshanjana58@gmail.com.
 
 ---
 

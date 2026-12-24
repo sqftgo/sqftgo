@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPartnerPlan, type PartnerPlanId } from "@/features/billing/plans";
+import { sendPaymentSuccessMail } from "@/lib/mail/billing";
 import type { Database } from "@/types/database";
 
 type AdminClient = SupabaseClient<Database>;
@@ -72,6 +73,22 @@ export async function activateDealerSubscription(params: {
       .from("dealer_subscriptions")
       .insert(subPayload);
     if (error) return { ok: false, error: error.message };
+  }
+
+  const { data: profile } = await params.supabase
+    .from("profiles")
+    .select("email, name")
+    .eq("id", params.userId)
+    .maybeSingle();
+  if (profile?.email) {
+    void sendPaymentSuccessMail({
+      to: profile.email,
+      name: profile.name,
+      planName: plan.name,
+      amountPaise: plan.amountPaise,
+      paymentId: params.razorpayPaymentId,
+      periodEnd: periodEnd.toISOString().slice(0, 10),
+    }).catch(() => undefined);
   }
 
   return { ok: true };
