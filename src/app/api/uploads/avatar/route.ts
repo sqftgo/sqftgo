@@ -5,6 +5,7 @@ import {
   isAllowedImageMime,
   verifyAllowedImageBytes,
 } from "@/lib/security/image-magic";
+import { AVATAR_MAX_EDGE, processPublicImage } from "@/lib/security/process-public-image";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasServiceRoleKey, hasSupabaseEnv } from "@/lib/supabase/env";
 
@@ -50,11 +51,18 @@ export async function POST(request: NextRequest) {
   const checked = verifyAllowedImageBytes(bytes, file.type);
   if (!checked.ok) return jsonError(checked.error);
 
-  const path = `${user.id}/${crypto.randomUUID()}.${extForImageMime(checked.mime)}`;
+  let processed;
+  try {
+    processed = await processPublicImage(bytes, AVATAR_MAX_EDGE);
+  } catch {
+    return jsonError("Could not process image");
+  }
+
+  const path = `${user.id}/${crypto.randomUUID()}.${extForImageMime(processed.mime)}`;
 
   const admin = createServiceClient();
-  const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, bytes, {
-    contentType: checked.mime,
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, processed.buffer, {
+    contentType: processed.mime,
     upsert: false,
   });
 
