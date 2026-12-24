@@ -26,9 +26,9 @@ import {
   DropdownMenu,
   EmptyState,
   ErrorState,
-  PropertyGridSkeleton,
 } from "@/components/ui";
 import { DashboardPage } from "@/components/layout/DashboardPage";
+import { DealerPropertiesSkeleton } from "@/features/dealer/components/DealerPropertiesSkeleton";
 import { InventoryLaneTabs } from "@/features/dealer/components/InventoryLaneTabs";
 import {
   countByLane,
@@ -153,6 +153,10 @@ export function DealerPropertiesManager() {
         ? "Unfinished listings — finish details, then submit for review."
         : "Awaiting admin approval or returned with feedback.";
 
+  if (propertiesLoading && !myPropertiesQuery.isError) {
+    return <DealerPropertiesSkeleton />;
+  }
+
   return (
     <DashboardPage className="space-y-6">
       <DashboardPageHeader
@@ -211,8 +215,6 @@ export function DealerPropertiesManager() {
           }
           onRetry={() => void myPropertiesQuery.refetch()}
         />
-      ) : propertiesLoading ? (
-        <PropertyGridSkeleton />
       ) : filtered.length === 0 ? (
         <EmptyState
           title={

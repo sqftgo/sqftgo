@@ -20,7 +20,8 @@ import {
   TextArea,
   TextInput,
   EmptyState,
-  PageLoader,
+  DashboardFilterBarSkeleton,
+  DashboardLeadCardsSkeleton,
 } from "@/components/ui";
 
 function relativeTime(iso: string): string {
@@ -143,7 +144,12 @@ export function DealerMessagesPanel() {
   }, [detail, userEmail]);
 
   if (!sessionReady || loading) {
-    return <PageLoader label="Loading messages..." />;
+    return (
+      <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading messages">
+        <DashboardFilterBarSkeleton />
+        <DashboardLeadCardsSkeleton rows={4} />
+      </div>
+    );
   }
 
   return (

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useApp } from "@/context/AppContext";
 import { PropertyForm, type PropertyFormSubmitData } from "@/features/properties";
 import { Alert, Button, EmptyState, Panel } from "@/components/ui";
+import { DealerAddPropertySkeleton } from "@/features/dealer/components/DealerAddPropertySkeleton";
 import { DashboardPage } from "@/components/layout/DashboardPage";
 import { listingPlanApi } from "@/services/listing-plans";
 import { BuyListingPlanButton } from "@/features/payments/BuyListingPlanButton";
@@ -116,9 +117,7 @@ export default function AddPropertyPage() {
   };
 
   if (loading) {
-    return (
-      <p className="p-6 text-sm font-semibold text-charcoal/50">Checking listing slots…</p>
-    );
+    return <DealerAddPropertySkeleton />;
   }
 
   if (quota?.atCap && !quota.unlimited) {

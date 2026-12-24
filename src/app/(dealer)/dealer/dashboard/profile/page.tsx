@@ -43,6 +43,7 @@ import { useActiveCities } from "@/hooks/useActiveCities";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/cn";
 import { DashboardPage } from "@/components/layout/DashboardPage";
+import { DealerProfileSkeleton } from "@/features/dealer/components/DealerProfileSkeleton";
 
 const CATEGORIES = [
   "Agent & Broker",
@@ -85,7 +86,15 @@ const TABS = [
 ] as const;
 
 export default function DealerProfilePage() {
-  const { userEmail, userProfile, directoryProfiles, updateDirectoryProfile, properties } = useApp();
+  const {
+    userEmail,
+    userProfile,
+    directoryProfiles,
+    directoryProfilesReady,
+    updateDirectoryProfile,
+    properties,
+    sessionReady,
+  } = useApp();
   const { cityOptionsWithoutAll, locationsReady } = useActiveCities();
   const profile = findMyDirectoryProfile(directoryProfiles, userProfile?.id, userEmail);
   const myProperties = filterMyProperties(properties, userProfile?.id, userEmail);
@@ -204,6 +213,10 @@ export default function DealerProfilePage() {
     .slice(0, 2);
 
   const publicUrl = profile?.id ? `/dealers/${profile.id}` : null;
+
+  if (!sessionReady || !directoryProfilesReady) {
+    return <DealerProfileSkeleton />;
+  }
 
   const completeness = [
     Boolean(form.firmName.trim() && form.ownerName.trim()),

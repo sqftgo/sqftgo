@@ -2,11 +2,11 @@
 
 import { Suspense } from "react";
 import { DealerProjectsManager } from "@/features/dealer/components/DealerProjectsManager";
-import { GlobalLoading } from "@/components/ui";
+import { DealerProjectsSkeleton } from "@/features/dealer/components/DealerProjectsSkeleton";
 
 export default function DealerProjectsPage() {
   return (
-    <Suspense fallback={<GlobalLoading label="Loading projects…" />}>
+    <Suspense fallback={<DealerProjectsSkeleton />}>
       <DealerProjectsManager />
     </Suspense>
   );
