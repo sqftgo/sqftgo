@@ -1,4 +1,10 @@
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
+import {
+  makeErrorId,
+  redactText,
+  routeTemplate,
+  sanitizeExtra,
+} from "@/lib/ops/redact";
 
 const DEFAULT_ALERT_TO = "bhaveshanjana58@gmail.com";
 const COOLDOWN_MS = 15 * 60 * 1000;
@@ -44,7 +50,7 @@ function shouldSkipPath(path: string): boolean {
 }
 
 function cooldownKey(input: AlertInput): string {
-  return `${(input.method || "GET").toUpperCase()} ${normalizePath(input.path)} ${input.status ?? "err"}`;
+  return `${(input.method || "GET").toUpperCase()} ${routeTemplate(normalizePath(input.path))} ${input.status ?? "err"}`;
 }
 
 function allowSend(key: string): boolean {
@@ -57,25 +63,29 @@ function allowSend(key: string): boolean {
 
 function formatBody(input: AlertInput): { subject: string; text: string; html: string } {
   const method = (input.method || "GET").toUpperCase();
-  const path = normalizePath(input.path);
+  const path = routeTemplate(normalizePath(input.path));
   const status = input.status != null ? String(input.status) : "n/a";
   const when = new Date().toISOString();
   const site = process.env.NEXT_PUBLIC_SITE_URL?.trim() || "sqftgo";
+  const errorId = makeErrorId([method, path, status, input.source, input.message]);
+  const summary = redactText(input.message, 160);
+  const extra = input.detail ? redactText(input.detail, 400) : null;
 
-  const subject = `[SqftGo API] ${status} ${method} ${path}`;
+  const subject = `[SqftGo API] ${status} ${method} ${path} (${errorId})`;
   const text = [
     "SqftGo API failure alert",
     "",
     `Site: ${site}`,
     `When: ${when}`,
+    `Error ID: ${errorId}`,
     `Method: ${method}`,
-    `Path: ${path}`,
+    `Route: ${path}`,
     `Status: ${status}`,
     `Source: ${input.source}`,
-    `Message: ${input.message}`,
-    input.detail ? `Detail: ${input.detail.slice(0, 2000)}` : null,
+    `Summary: ${summary}`,
+    extra ? `Extra: ${extra}` : null,
     "",
-    "This alert is rate-limited (same route ~15 min).",
+    "This alert is redacted and rate-limited (same route ~15 min).",
   ]
     .filter(Boolean)
     .join("\n");
@@ -86,18 +96,19 @@ function formatBody(input: AlertInput): { subject: string; text: string; html: s
       <table style="border-collapse:collapse;font-size:14px">
         <tr><td style="padding:4px 12px 4px 0;color:#666">Site</td><td>${escapeHtml(site)}</td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#666">When</td><td>${escapeHtml(when)}</td></tr>
+        <tr><td style="padding:4px 12px 4px 0;color:#666">Error ID</td><td><code>${escapeHtml(errorId)}</code></td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#666">Method</td><td>${escapeHtml(method)}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#666">Path</td><td><code>${escapeHtml(path)}</code></td></tr>
+        <tr><td style="padding:4px 12px 4px 0;color:#666">Route</td><td><code>${escapeHtml(path)}</code></td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#666">Status</td><td><strong>${escapeHtml(status)}</strong></td></tr>
         <tr><td style="padding:4px 12px 4px 0;color:#666">Source</td><td>${escapeHtml(input.source)}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0;color:#666">Message</td><td>${escapeHtml(input.message)}</td></tr>
+        <tr><td style="padding:4px 12px 4px 0;color:#666">Summary</td><td>${escapeHtml(summary)}</td></tr>
       </table>
       ${
-        input.detail
-          ? `<pre style="margin-top:16px;padding:12px;background:#f4f4f5;border-radius:8px;white-space:pre-wrap;font-size:12px">${escapeHtml(input.detail.slice(0, 2000))}</pre>`
+        extra
+          ? `<pre style="margin-top:16px;padding:12px;background:#f4f4f5;border-radius:8px;white-space:pre-wrap;font-size:12px">${escapeHtml(extra)}</pre>`
           : ""
       }
-      <p style="margin-top:16px;color:#666;font-size:12px">Rate-limited: same route ~15 minutes.</p>
+      <p style="margin-top:16px;color:#666;font-size:12px">Redacted. Rate-limited: same route ~15 minutes.</p>
     </div>
   `;
 
@@ -155,16 +166,8 @@ export function notifyApiJsonError(args: {
     path: args.path || "/api/unknown",
     method: args.method,
     status: args.status,
-    message: args.message,
-    detail: args.extra ? safeJson(args.extra) : undefined,
+    message: redactText(args.message, 160),
+    detail: sanitizeExtra(args.extra),
     source: "jsonError",
   });
-}
-
-function safeJson(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
 }

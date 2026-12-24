@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { createRouteClient } from "@/lib/supabase/route";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { hasServiceRoleKey } from "@/lib/supabase/env";
 import { getSiteUrl, safeRedirectPath } from "@/lib/auth/urls";
@@ -8,7 +8,7 @@ import { getSiteUrl, safeRedirectPath } from "@/lib/auth/urls";
  * Exchanges Supabase auth codes (email confirm, password recovery, OAuth)
  * for a session cookie, then redirects into the app.
  */
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   let next = safeRedirectPath(url.searchParams.get("next"), "/");
@@ -20,17 +20,19 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${site}/login?error=auth_callback_missing_code`);
   }
 
-  const supabase = await createClient();
+  const { supabase, applyCookies } = createRouteClient(request);
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
     // Do not leak provider error text into the URL / browser history.
-    return NextResponse.redirect(`${site}/login?error=auth_callback_failed`);
+    return applyCookies(
+      NextResponse.redirect(`${site}/login?error=auth_callback_failed`)
+    );
   }
 
   // Password recovery → force user to set a new password
   if (type === "recovery" || next === "/update-password") {
-    return NextResponse.redirect(`${site}/update-password`);
+    return applyCookies(NextResponse.redirect(`${site}/update-password`));
   }
 
   const {
@@ -62,5 +64,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${site}${next}`);
+  return applyCookies(NextResponse.redirect(`${site}${next}`));
 }
