@@ -224,6 +224,18 @@ export default function PublicSettingsPage() {
                 Send password reset email
               </Button>
             </SettingsRow>
+            <SettingsRow
+              label="Delete account"
+              description="Permanently remove your SqftGo account and profile data."
+              icon={<Shield className="w-4 h-4" />}
+              accent="indigo"
+            >
+              <Link href="/delete-account">
+                <Button type="button" variant="outline" size="sm">
+                  Delete account
+                </Button>
+              </Link>
+            </SettingsRow>
           </div>
         </Panel>
 

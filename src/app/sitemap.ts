@@ -15,6 +15,7 @@ const STATIC_PATHS: { path: string; changeFrequency: MetadataRoute.Sitemap[0]["c
   { path: "/dealers", changeFrequency: "weekly", priority: 0.7 },
   { path: "/services", changeFrequency: "weekly", priority: 0.7 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.2 },
+  { path: "/delete-account", changeFrequency: "yearly", priority: 0.2 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.2 },
   { path: "/help", changeFrequency: "monthly", priority: 0.3 },
   { path: "/api-docs", changeFrequency: "monthly", priority: 0.2 },
