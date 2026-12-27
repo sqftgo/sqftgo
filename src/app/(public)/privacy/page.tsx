@@ -228,6 +228,13 @@ export default function PrivacyPage() {
               <p className="text-charcoal/70 leading-relaxed mb-5">
                 As a user of SqftGo, you retain the following data rights which you may exercise at any time by contacting our privacy officer:
               </p>
+              <p className="text-charcoal/70 leading-relaxed mb-5">
+                Signed-in users can permanently delete their account at{" "}
+                <Link href="/delete-account" className="text-indigo font-bold hover:underline">
+                  sqftgo.com/delete-account
+                </Link>
+                .
+              </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {["Access Your Data", "Correct Inaccuracies", "Request Deletion", "Withdraw Consent", "Data Portability", "Raise a Complaint"].map((right) => (
                   <div key={right} className="flex items-center gap-2 p-3 rounded-xl bg-white border border-sand text-xs font-bold text-charcoal/80 hover:border-terracotta/30 transition-colors">

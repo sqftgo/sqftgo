@@ -70,6 +70,7 @@ export interface AuthRepository {
   /** Starts Google OAuth (browser redirect). Resolves only on error; success leaves the page. */
   loginWithGoogle(nextPath?: string | null): Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount(): Promise<void>;
   getSession(): Promise<AuthSession | null>;
   updateProfile(input: {
     name?: string;
@@ -343,6 +344,13 @@ export const authApi: AuthRepository = {
     await apiClient<{ ok: boolean }>("/api/auth/logout", {
       method: "POST",
       body: "{}",
+    });
+  },
+
+  async deleteAccount() {
+    await apiClient<{ ok: boolean }>("/api/auth/account", {
+      method: "DELETE",
+      body: JSON.stringify({ confirmation: "DELETE" }),
     });
   },
 
