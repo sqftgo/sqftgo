@@ -12,6 +12,7 @@ import {
   applySupabaseCacheHeaders,
   copySupabaseSession,
 } from "./cache-headers";
+import { isSessionOnly, withSessionLifetime } from "./session-persistence";
 
 type AppRole = "user" | "broker" | "admin";
 
@@ -110,12 +111,17 @@ export async function updateSession(request: NextRequest) {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet, headers) {
+        const sessionOnly = isSessionOnly(request.cookies.getAll());
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         supabaseResponse = NextResponse.next({
           request: { headers: requestHeaders },
         });
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
+          supabaseResponse.cookies.set(
+            name,
+            value,
+            withSessionLifetime(options, sessionOnly)
+          )
         );
         applySupabaseCacheHeaders(supabaseResponse, headers);
       },

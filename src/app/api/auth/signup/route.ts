@@ -212,7 +212,7 @@ export async function POST(request: NextRequest) {
   }
 
   const siteUrl = getSiteUrl(request);
-  const { supabase, applyCookies } = createRouteClient(request);
+  const { supabase, applyCookies } = createRouteClient(request, { keepSignedIn: true });
 
   /**
    * When email confirm is skipped (local/default, or AUTH_SKIP_EMAIL_CONFIRM),

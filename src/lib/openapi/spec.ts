@@ -63,6 +63,11 @@ export const openApiSpec = {
                 properties: {
                   email: { type: "string", format: "email" },
                   password: { type: "string" },
+                  keepSignedIn: {
+                    type: "boolean",
+                    default: true,
+                    description: "Web cookies only: false ends the sign-in when the browser closes",
+                  },
                 },
               },
             },

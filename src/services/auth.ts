@@ -2,7 +2,7 @@ import type { AdminUser, AuthRole, UserProfile } from "@/types";
 import { apiClient, ApiError, type PaginatedResult } from "@/lib/api/client";
 import { countryDigits, nationalDigits, validateMobile } from "@/lib/auth/phone";
 import { safeRedirectPath } from "@/lib/auth/urls";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, setKeepSignedIn } from "@/lib/supabase/client";
 
 export type { AuthRole };
 
@@ -45,7 +45,8 @@ export type MobileOtpVerifyRegisterResult = {
 };
 
 export interface AuthRepository {
-  login(email: string, password: string): Promise<AuthSession>;
+  /** `keepSignedIn: false` ends the sign-in when the browser closes. */
+  login(email: string, password: string, keepSignedIn?: boolean): Promise<AuthSession>;
   loginWithMobile(input: {
     countryCode: string;
     mobileNumber: string;
@@ -68,7 +69,7 @@ export interface AuthRepository {
   }): Promise<MobileOtpVerifyRegisterResult>;
   signup(input: SignupInput): Promise<SignupResult>;
   /** Starts Google OAuth (browser redirect). Resolves only on error; success leaves the page. */
-  loginWithGoogle(nextPath?: string | null): Promise<void>;
+  loginWithGoogle(nextPath?: string | null, keepSignedIn?: boolean): Promise<void>;
   logout: () => Promise<void>;
   deleteAccount(): Promise<void>;
   getSession(): Promise<AuthSession | null>;
@@ -115,7 +116,7 @@ function assertMobile(countryCode: string, mobileNumber: string) {
 }
 
 export const authApi: AuthRepository = {
-  async login(email, password) {
+  async login(email, password, keepSignedIn = true) {
     const trimmed = email.trim().toLowerCase();
     if (!trimmed || !password) {
       throw new Error("Email and password are required");
@@ -123,7 +124,7 @@ export const authApi: AuthRepository = {
 
     return apiClient<ApiSessionPayload>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email: trimmed, password }),
+      body: JSON.stringify({ email: trimmed, password, keepSignedIn }),
     });
   },
 
@@ -317,7 +318,7 @@ export const authApi: AuthRepository = {
     };
   },
 
-  async loginWithGoogle(nextPath) {
+  async loginWithGoogle(nextPath, keepSignedIn = true) {
     if (typeof window === "undefined") {
       throw new Error("Google sign-in must run in the browser");
     }
@@ -325,6 +326,8 @@ export const authApi: AuthRepository = {
     const next = safeRedirectPath(nextPath, "/");
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
     const supabase = createClient();
+    // Read by /auth/callback, which writes the session cookies.
+    setKeepSignedIn(keepSignedIn);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {

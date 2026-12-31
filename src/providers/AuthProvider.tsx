@@ -27,7 +27,7 @@ type AuthContextValue = {
   userRole: AuthRole | null;
   userName: string;
   userProfile: UserProfile | null;
-  login: (email: string, password: string) => Promise<AuthSession>;
+  login: (email: string, password: string, keepSignedIn?: boolean) => Promise<AuthSession>;
   loginWithMobile: (input: {
     countryCode: string;
     mobileNumber: string;
@@ -44,7 +44,7 @@ type AuthContextValue = {
     | { status: "authenticated"; session: AuthSession }
     | { status: "confirm_email"; email: string; message: string }
   >;
-  loginWithGoogle: (nextPath?: string | null) => Promise<void>;
+  loginWithGoogle: (nextPath?: string | null, keepSignedIn?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (input: {
     name?: string;
@@ -174,8 +174,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applySession, clearLocalUiPrefsOnLogout, wipeAccountQueryCache]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      const session = await authService.login(email, password);
+    async (email: string, password: string, keepSignedIn?: boolean) => {
+      const session = await authService.login(email, password, keepSignedIn);
       applySession(session);
       void queryClient.invalidateQueries();
       return session;
@@ -215,8 +215,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applySession, queryClient]
   );
 
-  const loginWithGoogle = useCallback(async (nextPath?: string | null) => {
-    await authService.loginWithGoogle(nextPath);
+  const loginWithGoogle = useCallback(async (nextPath?: string | null, keepSignedIn?: boolean) => {
+    await authService.loginWithGoogle(nextPath, keepSignedIn);
   }, []);
 
   const logout = useCallback(async () => {

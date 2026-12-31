@@ -3,6 +3,12 @@ import { type NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/types/database";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { applySupabaseCacheHeaders } from "@/lib/supabase/cache-headers";
+import {
+  SESSION_ONLY_COOKIE,
+  SESSION_ONLY_COOKIE_OPTIONS,
+  isSessionOnly,
+  withSessionLifetime,
+} from "@/lib/supabase/session-persistence";
 
 type CookieToSet = {
   name: string;
@@ -16,9 +22,17 @@ type CookieToSet = {
  *
  * Important: getAll() merges pending setAll() cookies so that queries in the
  * same request (e.g. profiles after signInWithPassword) see the new session.
+ *
+ * Pass `keepSignedIn` from routes that start or end a session to record that
+ * choice; other routes leave it out and follow the choice already stored.
  */
-export function createRouteClient(request: NextRequest) {
+export function createRouteClient(
+  request: NextRequest,
+  { keepSignedIn }: { keepSignedIn?: boolean } = {}
+) {
   const { url, anonKey } = getSupabaseEnv();
+  const hadMarker = isSessionOnly(request.cookies.getAll());
+  const sessionOnly = keepSignedIn === undefined ? hadMarker : !keepSignedIn;
   const pending: CookieToSet[] = [];
   let pendingHeaders: Record<string, string> = {};
 
@@ -49,8 +63,16 @@ export function createRouteClient(request: NextRequest) {
     supabase,
     applyCookies(response: NextResponse) {
       pending.forEach(({ name, value, options }) => {
-        response.cookies.set(name, value, options);
+        response.cookies.set(name, value, withSessionLifetime(options ?? {}, sessionOnly));
       });
+      if (sessionOnly && !hadMarker) {
+        response.cookies.set(SESSION_ONLY_COOKIE, "1", SESSION_ONLY_COOKIE_OPTIONS);
+      } else if (!sessionOnly && hadMarker) {
+        response.cookies.set(SESSION_ONLY_COOKIE, "", {
+          ...SESSION_ONLY_COOKIE_OPTIONS,
+          maxAge: 0,
+        });
+      }
       if (pending.length > 0) {
         applySupabaseCacheHeaders(response, pendingHeaders);
       }

@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
     return jsonError("Unable to create session. Please try again.", 500);
   }
 
-  const { supabase, applyCookies } = createRouteClient(request);
+  const { supabase, applyCookies } = createRouteClient(request, { keepSignedIn: true });
   const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
     type: "magiclink",
     token_hash: tokenHash,
