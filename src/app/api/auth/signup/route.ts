@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { ProfileRow } from "@/types/database";
+import type { ProfileRow, ProfileUpdate } from "@/types/database";
 import { createRouteClient } from "@/lib/supabase/route";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { jsonError } from "@/lib/api/auth";
@@ -132,7 +132,7 @@ async function attachSignupMobile(opts: {
   }
 
   const admin = createServiceClient();
-  const patch: Record<string, unknown> = {
+  const patch: ProfileUpdate = {
     phone: opts.national,
     country_code: opts.country,
     mobile_verified: false,
