@@ -1,0 +1,13 @@
+title = "sqftgo"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Lockfiles and generated vendor trees"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+  '''(^|/)\.next/''',
+]

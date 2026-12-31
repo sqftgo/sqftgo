@@ -1,0 +1,8 @@
+# Changes to install surface, CI, and helper scripts need a trusted reviewer.
+.github/ @Bhaveshanjana
+package.json @Bhaveshanjana
+pnpm-lock.yaml @Bhaveshanjana
+.npmrc @Bhaveshanjana
+scripts/ @Bhaveshanjana
+.semgrep.yml @Bhaveshanjana
+.gitleaks.toml @Bhaveshanjana
