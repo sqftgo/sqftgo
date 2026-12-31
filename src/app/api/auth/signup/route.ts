@@ -115,6 +115,41 @@ async function claimMobileAndPatchProfile(opts: {
   return { ok: true };
 }
 
+/** OTP claim is optional until WhatsApp/SMS verification is live. Number is stored unverified. */
+async function attachSignupMobile(opts: {
+  userId: string;
+  claimToken: string;
+  country: string;
+  national: string;
+  city?: { id: string; city: string };
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (opts.claimToken) {
+    return claimMobileAndPatchProfile({
+      userId: opts.userId,
+      claimToken: opts.claimToken,
+      city: opts.city,
+    });
+  }
+
+  const admin = createServiceClient();
+  const patch: Record<string, unknown> = {
+    phone: opts.national,
+    country_code: opts.country,
+    mobile_verified: false,
+    mobile_verified_at: null,
+  };
+  if (opts.city) {
+    patch.city_id = opts.city.id;
+    patch.city = opts.city.city;
+  }
+  const { error } = await admin.from("profiles").update(patch).eq("id", opts.userId);
+  if (error) {
+    console.error("[signup] unverified mobile patch failed");
+    return { ok: false, message: "Could not save your mobile number. Please try again." };
+  }
+  return { ok: true };
+}
+
 async function deleteAuthUser(userId: string) {
   try {
     const admin = createServiceClient();
@@ -163,8 +198,8 @@ export async function POST(request: NextRequest) {
   if (email === "admin@sqftgo.com") {
     return jsonError("This email is reserved", 403);
   }
-  if (!claimToken || !body.countryCode || !body.mobileNumber) {
-    return jsonError("Verify your mobile number first.", 400, { code: "mobile_required" });
+  if (!body.countryCode || !body.mobileNumber) {
+    return jsonError("Enter your mobile number.", 400, { code: "mobile_required" });
   }
   const mobileError = validateMobile(country, national);
   if (mobileError) {
@@ -197,9 +232,11 @@ export async function POST(request: NextRequest) {
       return jsonError(publicAuthError(createError?.message ?? "Unable to create account"), 400);
     }
 
-    const claimed = await claimMobileAndPatchProfile({
+    const claimed = await attachSignupMobile({
       userId: created.user.id,
       claimToken,
+      country,
+      national,
       city: resolvedCity ?? undefined,
     });
     if (!claimed.ok) {
@@ -259,9 +296,11 @@ export async function POST(request: NextRequest) {
     return jsonError(publicAuthError(error?.message ?? "Unable to create account"), 400);
   }
 
-  const claimed = await claimMobileAndPatchProfile({
+  const claimed = await attachSignupMobile({
     userId: data.user.id,
     claimToken,
+    country,
+    national,
     city: resolvedCity ?? undefined,
   });
   if (!claimed.ok) {
@@ -279,7 +318,7 @@ export async function POST(request: NextRequest) {
           message: "Check your email to confirm your account before signing in.",
           phone: national,
           countryCode: country,
-          mobileVerified: true,
+          mobileVerified: Boolean(claimToken),
         },
         { status: 201 }
       )
