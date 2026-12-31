@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
     return jsonError("Supabase is not configured", 503);
   }
 
-  const { supabase, applyCookies } = createRouteClient(request);
+  const { supabase, applyCookies } = createRouteClient(request, { keepSignedIn: true });
   const { error } = await supabase.auth.signOut({ scope: "global" });
 
   // Still clear cookies even if remote revoke fails

@@ -90,7 +90,7 @@ export function OtpCodeInput({
                 refs.current[index + 1]?.focus();
               }
             }}
-            className="h-12 w-11 rounded-xl border border-sand/80 bg-white/80 text-center text-lg font-extrabold text-charcoal shadow-[var(--shadow-card-inset)] transition-[border-color,box-shadow,background-color] duration-200 focus:border-indigo/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo/15 disabled:opacity-50 sm:h-13 sm:w-12"
+            className="h-12 w-11 min-w-0 rounded-xl border border-sand/80 bg-white/80 text-center text-lg font-extrabold text-charcoal shadow-[var(--shadow-card-inset)] transition-[border-color,box-shadow,background-color] duration-200 focus:border-indigo/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo/15 disabled:opacity-50 sm:h-13 sm:w-12"
           />
         ))}
       </div>

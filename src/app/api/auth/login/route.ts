@@ -11,6 +11,8 @@ import { authSessionPayload } from "@/lib/mappers/profile";
 type AuthBody = {
   email?: string;
   password?: string;
+  /** false → sign-in ends when the browser closes. Defaults to true. */
+  keepSignedIn?: boolean;
 };
 
 async function loadProfile(userId: string): Promise<ProfileRow | null> {
@@ -52,7 +54,9 @@ export async function POST(request: NextRequest) {
     return jsonError("Email and password are required");
   }
 
-  const { supabase, applyCookies } = createRouteClient(request);
+  const { supabase, applyCookies } = createRouteClient(request, {
+    keepSignedIn: body.keepSignedIn !== false,
+  });
 
   let { data, error } = await supabase.auth.signInWithPassword({ email, password });
 

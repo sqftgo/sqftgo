@@ -15,7 +15,7 @@ import {
 } from "@/components/auth/MobilePhoneField";
 import { OtpCodeInput } from "@/components/auth/OtpCodeInput";
 import { AuthCitySelect } from "@/components/auth/AuthCitySelect";
-import { Mail, Lock, User, Eye, EyeOff, ArrowLeft, X, Smartphone } from "@/lib/icons/lucide";
+import { Mail, Lock, User, Eye, EyeOff, ArrowLeft, Smartphone } from "@/lib/icons/lucide";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   handleClientError,
@@ -52,6 +52,8 @@ const FIELD =
   "w-full bg-white/80 border border-sand/80 rounded-xl py-3.5 pl-11 pr-4 text-sm font-semibold text-charcoal placeholder:text-charcoal/35 shadow-[var(--shadow-card-inset)] focus:outline-none focus:border-indigo/50 focus:bg-white focus:ring-2 focus:ring-indigo/15 transition-[border-color,box-shadow,background-color] duration-200";
 const FIELD_ICON = "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-charcoal/35 pointer-events-none";
 const LABEL = "text-[11px] font-bold tracking-wide text-charcoal/55";
+/** Pairs related sign-up fields once the form column is wide enough. */
+const FIELD_PAIR = "grid gap-4 @min-[26rem]:grid-cols-2 @min-[26rem]:gap-3";
 
 type LoginMethod = "email" | "mobile";
 type SignupStep = "details" | "otp";
@@ -96,7 +98,7 @@ function AuthForm() {
   const [resendIn, setResendIn] = useState(0);
   const [otpChannel, setOtpChannel] = useState<string | null>(null);
   const [debugCode, setDebugCode] = useState<string | null>(null);
-  const [keepLoggedIn, setKeepLoggedIn] = useState(false);
+  const [keepLoggedIn, setKeepLoggedIn] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   useEffect(() => {
@@ -267,7 +269,7 @@ function AuthForm() {
       // Login
       if (loginMethod === "email") {
         if (!email || !password) return;
-        const session = await login(email, password);
+        const session = await login(email, password, keepLoggedIn);
         redirectAfterAuth(session.role);
         return;
       }
@@ -332,7 +334,9 @@ function AuthForm() {
   const handleGoogleSignIn = async () => {
     setIsSubmitting(true);
     try {
-      await loginWithGoogle(searchParams.get("next"));
+      // The checkbox only shows on email sign-in; elsewhere stay signed in.
+      const choiceShown = activeTab === "login" && loginMethod === "email";
+      await loginWithGoogle(searchParams.get("next"), choiceShown ? keepLoggedIn : true);
     } catch (err) {
       handleClientError(err, { fallback: "Google sign-in failed" });
       setIsSubmitting(false);
@@ -355,53 +359,62 @@ function AuthForm() {
   })();
 
   return (
-    <div className="fixed inset-0 z-50 flex min-h-dvh w-full flex-col overflow-y-auto bg-cream text-charcoal lg:flex-row lg:overflow-hidden">
-      {/* Form panel */}
-      <div className="relative z-10 flex min-h-full w-full flex-col justify-center border-r border-sand/60 bg-cream px-6 py-14 sm:px-12 xl:px-16 lg:w-[42%] xl:w-[38%]">
+    <div className="fixed inset-0 z-50 flex bg-cream text-charcoal">
+      {/* Form panel: scrolls on its own so long forms are never clipped */}
+      <div
+        className="flex h-full w-full flex-col overflow-y-auto px-6 sm:px-10 lg:w-[46%] xl:px-14"
+        style={{
+          background:
+            "radial-gradient(ellipse 80% 50% at 0% 0%, color-mix(in srgb, var(--brand-sand) 70%, transparent), transparent 55%), radial-gradient(ellipse 60% 40% at 100% 100%, color-mix(in srgb, var(--brand-gold) 12%, transparent), transparent 50%)",
+        }}
+      >
+        <header className="flex shrink-0 items-center justify-between py-5">
+          <Link href="/" aria-label="SqftGo home">
+            <span className="font-logo text-[1.75rem] leading-none text-indigo transition-colors hover:text-indigo-hover">
+              SqftGo
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push("/");
+              }
+            }}
+            className="group -mr-2 flex min-h-10 cursor-pointer items-center gap-2 px-2 text-xs font-bold text-charcoal/65 transition-colors hover:text-indigo"
+          >
+            <ArrowLeft className="h-4 w-4 stroke-[2.5] transition-transform group-hover:-translate-x-0.5" />
+            <span>Back</span>
+          </button>
+        </header>
+
         <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-90"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 50% at 0% 0%, color-mix(in srgb, var(--brand-sand) 70%, transparent), transparent 55%), radial-gradient(ellipse 60% 40% at 100% 100%, color-mix(in srgb, var(--brand-gold) 12%, transparent), transparent 50%)",
-          }}
-        />
-
-        <button
-          type="button"
-          onClick={() => {
-            if (typeof window !== "undefined" && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push("/");
-            }
-          }}
-          className="group absolute top-6 left-6 z-10 flex cursor-pointer items-center gap-2 text-xs font-bold text-charcoal/45 transition-colors hover:text-indigo sm:left-12"
+          className={`@container mx-auto my-auto w-full shrink-0 pt-4 pb-10 ${
+            activeTab === "signup" && !showOtpPanel ? "max-w-[30rem]" : "max-w-[25rem]"
+          }`}
         >
-          <ArrowLeft className="h-4 w-4 stroke-[2.5] transition-transform group-hover:-translate-x-0.5" />
-          <span>Back</span>
-        </button>
-
-        <div className="relative mx-auto flex w-full max-w-[22rem] flex-col justify-center">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }}
-            className="mb-8"
+            className="mb-7"
           >
-            <Link href="/" className="mb-6 inline-block">
-              <span className="font-logo text-[2.35rem] leading-none text-indigo transition-colors hover:text-indigo-hover">
-                SqftGo
-              </span>
-            </Link>
-            <h1 className="font-serif text-[1.85rem] font-black tracking-tight text-charcoal text-balance">
-              {activeTab === "login" ? "Welcome back" : "Create your account"}
+            <h1 className="font-serif text-[1.85rem] font-black leading-tight tracking-tight text-charcoal text-balance">
+              {showOtpPanel
+                ? "Verify your number"
+                : activeTab === "login"
+                  ? "Welcome back"
+                  : "Create your account"}
             </h1>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-charcoal/55">
-              {activeTab === "login"
-                ? "Sign in with email or mobile OTP."
-                : "Verified mobile signup for buyers and dealers."}
-            </p>
+            {!showOtpPanel ? (
+              <p className="mt-2 text-sm font-medium leading-relaxed text-charcoal/65">
+                {activeTab === "login"
+                  ? "Sign in with email or mobile OTP."
+                  : "Verified mobile signup for buyers and dealers."}
+              </p>
+            ) : null}
           </motion.div>
 
           <div className="flex flex-col gap-4">
@@ -505,9 +518,10 @@ function AuthForm() {
                   >
                     {activeTab === "signup" ? (
                       <div className="flex flex-col gap-1.5">
-                        <label className={LABEL}>Full name</label>
+                        <label htmlFor="auth-name" className={LABEL}>Full name</label>
                         <div className="relative">
                           <input
+                            id="auth-name"
                             type="text"
                             required
                             value={name}
@@ -532,9 +546,10 @@ function AuthForm() {
                     {(activeTab === "signup" || loginMethod === "email") && (
                       <>
                         <div className="flex flex-col gap-1.5">
-                          <label className={LABEL}>Email</label>
+                          <label htmlFor="auth-email" className={LABEL}>Email</label>
                           <div className="relative">
                             <input
+                              id="auth-email"
                               type="email"
                               required
                               value={email}
@@ -547,58 +562,64 @@ function AuthForm() {
                           </div>
                         </div>
 
-                        <div className="flex flex-col gap-1.5">
-                          <label className={LABEL}>Password</label>
-                          <div className="relative">
-                            <input
-                              type={showPassword ? "text" : "password"}
-                              required
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
-                              placeholder={
-                                activeTab === "signup" ? "At least 8 characters" : "Your password"
-                              }
-                              autoComplete={
-                                activeTab === "signup" ? "new-password" : "current-password"
-                              }
-                              className={`${FIELD} pr-11`}
-                            />
-                            <Lock className={FIELD_ICON} />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword(!showPassword)}
-                              aria-label={showPassword ? "Hide password" : "Show password"}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-charcoal/35 transition-colors hover:text-indigo"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="h-4 w-4" />
-                              ) : (
-                                <Eye className="h-4 w-4" />
-                              )}
-                            </button>
+                        <div className={activeTab === "signup" ? FIELD_PAIR : undefined}>
+                          <div className="flex flex-col gap-1.5">
+                            <label htmlFor="auth-password" className={LABEL}>Password</label>
+                            <div className="relative">
+                              <input
+                                id="auth-password"
+                                type={showPassword ? "text" : "password"}
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder={
+                                  activeTab === "signup" ? "8+ characters" : "Your password"
+                                }
+                                autoComplete={
+                                  activeTab === "signup" ? "new-password" : "current-password"
+                                }
+                                className={`${FIELD} pr-11`}
+                              />
+                              <Lock className={FIELD_ICON} />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-charcoal/35 transition-colors hover:text-indigo"
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
                           </div>
+
+                          {activeTab === "signup" ? (
+                            <div className="flex flex-col gap-1.5">
+                              <label htmlFor="auth-confirm-password" className={LABEL}>Confirm password</label>
+                              <div className="relative">
+                                <input
+                                  id="auth-confirm-password"
+                                  type="password"
+                                  required
+                                  value={confirmPassword}
+                                  onChange={(e) => setConfirmPassword(e.target.value)}
+                                  placeholder="Repeat password"
+                                  autoComplete="new-password"
+                                  className={FIELD}
+                                />
+                                <Lock className={FIELD_ICON} />
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
                       </>
                     )}
 
                     {activeTab === "signup" ? (
-                      <>
-                        <div className="flex flex-col gap-1.5">
-                          <label className={LABEL}>Confirm password</label>
-                          <div className="relative">
-                            <input
-                              type="password"
-                              required
-                              value={confirmPassword}
-                              onChange={(e) => setConfirmPassword(e.target.value)}
-                              placeholder="Repeat password"
-                              autoComplete="new-password"
-                              className={FIELD}
-                            />
-                            <Lock className={FIELD_ICON} />
-                          </div>
-                        </div>
-
+                      <div className={FIELD_PAIR}>
                         <MobilePhoneField
                           mobileNumber={mobileNumber}
                           onMobileChange={setMobileNumber}
@@ -612,18 +633,34 @@ function AuthForm() {
                           onChange={(id) => setCityId(id)}
                           disabled={isSubmitting}
                         />
-                      </>
+                      </div>
                     ) : null}
 
                     {activeTab === "login" && loginMethod === "email" ? (
                       <div className="mt-0.5 flex items-center justify-between text-[12px] font-bold text-charcoal/55">
-                        <label className="flex cursor-pointer items-center gap-2 text-charcoal/65">
-                          <input
-                            type="checkbox"
-                            checked={keepLoggedIn}
-                            onChange={(e) => setKeepLoggedIn(e.target.checked)}
-                            className="h-3.5 w-3.5 cursor-pointer rounded border-sand bg-white text-indigo focus:ring-indigo"
-                          />
+                        <label className="group -my-1.5 flex cursor-pointer items-center gap-2.5 py-1.5 text-charcoal/65 transition-colors select-none hover:text-charcoal">
+                          <span className="relative flex h-[1.125rem] w-[1.125rem] shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={keepLoggedIn}
+                              onChange={(e) => setKeepLoggedIn(e.target.checked)}
+                              className="peer h-full w-full cursor-pointer appearance-none rounded-md border-[1.5px] border-charcoal/45 bg-white transition-[background-color,border-color] duration-150 group-hover:border-indigo checked:border-indigo checked:bg-indigo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo forced-colors:appearance-auto"
+                            />
+                            <svg
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              aria-hidden
+                              className="pointer-events-none absolute inset-0 h-full w-full scale-75 text-white opacity-0 transition-[opacity,scale] duration-150 peer-checked:scale-100 peer-checked:opacity-100 motion-reduce:transition-none forced-colors:hidden"
+                            >
+                              <path
+                                d="M4.25 8.25 7 11l4.75-5.5"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </span>
                           <span>Keep me signed in</span>
                         </label>
                         <Link
@@ -668,36 +705,6 @@ function AuthForm() {
               </button>
             </form>
 
-            {SHOW_DEMO_LOGIN && activeTab === "login" && loginMethod === "email" && (
-              <div className="mt-1 flex flex-col gap-2 rounded-2xl bg-sand/35 px-3.5 py-3 text-[11px] font-semibold text-charcoal/60">
-                <span className="text-[10px] font-extrabold tracking-[0.14em] text-indigo uppercase">
-                  Demo accounts
-                </span>
-                <p className="text-[10px] font-medium leading-snug text-charcoal/45">
-                  Fills email only — use seed passwords from{" "}
-                  <code className="rounded bg-white/70 px-1 py-0.5 text-[9px] font-mono">
-                    .env.example
-                  </code>
-                  .
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {DEMO_ACCOUNTS.map((account) => (
-                    <button
-                      key={account.email}
-                      type="button"
-                      onClick={() => {
-                        setEmail(account.email);
-                        setPassword("");
-                      }}
-                      className="cursor-pointer whitespace-nowrap rounded-xl bg-white/90 px-2 py-2 text-center text-[11px] font-bold text-charcoal/75 shadow-[var(--shadow-card-inset)] transition-colors hover:bg-white hover:text-indigo"
-                    >
-                      {account.role === "broker" ? "Dealer" : "Client"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {!showOtpPanel ? (
               <>
                 <div className="relative my-1 flex w-full items-center gap-3">
@@ -738,7 +745,7 @@ function AuthForm() {
             ) : null}
           </div>
 
-          <p className="mt-8 text-center text-sm font-semibold text-charcoal/50">
+          <p className="mt-6 text-center text-sm font-semibold text-charcoal/65">
             {activeTab === "login" ? (
               <>
                 Don&apos;t have an account?{" "}
@@ -763,11 +770,41 @@ function AuthForm() {
               </>
             )}
           </p>
+
+          {SHOW_DEMO_LOGIN && activeTab === "login" && loginMethod === "email" && (
+            <div className="mt-6 flex flex-col gap-2 rounded-2xl bg-sand/35 px-3.5 py-3 text-[11px] font-semibold text-charcoal/60">
+              <span className="text-[10px] font-extrabold tracking-[0.14em] text-indigo uppercase">
+                Demo accounts
+              </span>
+              <p className="text-[10px] font-medium leading-snug text-charcoal/45">
+                Fills email only — use seed passwords from{" "}
+                <code className="rounded bg-white/70 px-1 py-0.5 text-[9px] font-mono">
+                  .env.example
+                </code>
+                .
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(account.email);
+                      setPassword("");
+                    }}
+                    className="cursor-pointer whitespace-nowrap rounded-xl bg-white/90 px-2 py-2 text-center text-[11px] font-bold text-charcoal/75 shadow-[var(--shadow-card-inset)] transition-colors hover:bg-white hover:text-indigo"
+                  >
+                    {account.role === "broker" ? "Dealer" : "Client"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Visual panel */}
-      <div className="relative hidden min-h-full w-full items-center justify-center overflow-hidden bg-charcoal lg:flex lg:w-[58%] xl:w-[62%]">
+      <div className="relative hidden h-full flex-1 overflow-hidden bg-charcoal lg:block">
         <AnimatePresence mode="sync" initial={false}>
           <motion.div
             key={SLIDES[activeSlide].label}
@@ -782,18 +819,9 @@ function AuthForm() {
               alt=""
               className="h-full w-full object-cover object-center"
             />
-            <div className="absolute inset-0 bg-charcoal/45" />
-            <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-charcoal/25 to-indigo/30" />
+            <div className="absolute inset-0 bg-gradient-to-t from-charcoal via-charcoal/60 via-40% to-charcoal/5 to-75%" />
           </motion.div>
         </AnimatePresence>
-
-        <Link
-          href="/"
-          aria-label="Close and go home"
-          className="absolute top-6 right-6 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-charcoal/35 text-white shadow-lg backdrop-blur-md transition-all hover:bg-charcoal/55 active:scale-[0.96]"
-        >
-          <X className="h-5 w-5 stroke-[2.5]" />
-        </Link>
 
         <div className="pointer-events-none absolute right-12 bottom-28 left-12 z-10 flex max-w-xl flex-col gap-3 text-left">
           <p className="text-[11px] font-extrabold tracking-[0.2em] text-gold uppercase">
@@ -802,7 +830,7 @@ function AuthForm() {
           <h2 className="font-serif text-4xl font-black leading-[1.05] tracking-tight text-white text-balance xl:text-5xl">
             {SLIDES[activeSlide].title}
           </h2>
-          <p className="max-w-md text-sm font-medium leading-relaxed text-white/75 text-pretty">
+          <p className="max-w-md text-sm font-medium leading-relaxed text-white/85 text-pretty">
             {SLIDES[activeSlide].desc}
           </p>
         </div>
@@ -833,7 +861,7 @@ function AuthForm() {
                 </div>
                 <span
                   className={`text-[10px] font-bold tracking-[0.12em] uppercase transition-colors ${
-                    isActive ? "text-gold" : "text-white/40 group-hover:text-white/75"
+                    isActive ? "text-gold" : "text-white/70 group-hover:text-white"
                   }`}
                 >
                   {slide.label}
